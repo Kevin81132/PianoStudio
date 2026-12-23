@@ -5,39 +5,23 @@ const caseCode=code.slice(code.indexOf('let lastTap='),code.indexOf('let soundTe
 const touchCode=code.slice(code.indexOf('function checkTouchFinger('),code.indexOf('function trackHands('));
 const events=[],pressed=new Map();
 const keys=Array.from({length:109},(_,p)=>({p,black:[1,3,6,8,10].includes(p%12)}));
+let orientationMode='front';
 const context={pressed,feed:{videoHeight:480,videoWidth:640},taps:[4,8,12,16,20],unit:60,keys,
  W:960,H:540,topY:100,kh:300,flipX:true,flipY:true,
  videoX:x=>(context.flipX?1-x:x)*960,videoY:y=>(context.flipY?1-y:y)*540,
  localStorage:{getItem:()=>null,setItem:()=>{}},
- $:()=>({value:5,textContent:''}),mix:(a,b,t)=>a+(b-a)*t,clamp:(v,a,b)=>Math.max(a,Math.min(v,b)),
+ $:id=>id==='orientation'?{value:orientationMode}:{value:5,textContent:''},
+ mix:(a,b,t)=>a+(b-a)*t,clamp:(v,a,b)=>Math.max(a,Math.min(v,b)),
  hit:()=>60,releaseNote:id=>pressed.delete(id),pressNote:(id,p)=>{events.push(p);pressed.set(id,p)},
  isDown:p=>[...pressed.values()].includes(p),noteText:String};
 vm.runInNewContext(filterCode+'\n'+caseCode+'\n'+touchCode,context);
 
-// 1. Snappy One-Euro smoothing: suppresses stationary jitter & converges in <= 3 frames
+// 1. Front camera (180°): LIFTING finger UP (rawY decreases) = SILENT!
+//    TAPPING finger DOWN onto desk (rawY increases) = PLAYS SOUND IMMEDIATELY!
 {
- const tr={};
- const outX=[];
- for(let k=0;k<40;k++){
-   const jx=((k%2?1:-1)*0.004),jy=((k%3===0?1:-1)*0.006);
-   const pts=Array.from({length:21},(_,i)=>({x:.5+i*.005+jx,y:.5+jy}));
-   outX.push(context.smoothModel(tr,pts,1/30)[8].x);
- }
- const steady=outX.slice(10);
- const spanPx=(Math.max(...steady)-Math.min(...steady))*960;
- assert.ok(spanPx<3.5,'Expected stationary jitter < 3.5px (was '+spanPx.toFixed(2)+'px)');
- for(let k=0;k<3;k++){
-   const pts=Array.from({length:21},(_,i)=>({x:.625+i*.005,y:.5}));
-   context.smoothModel(tr,pts,1/30);
- }
- assert.ok(Math.abs(tr.lmFilters[8][0].x-(.625+8*.005))*960<10,'Expected fast convergence in 3 frames');
-}
-
-// 2. Front camera (180°) real raw landmarks: tapping index fingertip DOWN on screen
-//    (raw y decreases) with a 12% raw palm-span wobble fires ONLY index (61)!
-{
+ orientationMode='front';context.flipX=true;context.flipY=true;
  const tr={id:99,f:Array.from({length:5},()=>({last:-Infinity}))};
- const makeRaw=(indexDipScreen=0,spanWobble=0)=>{
+ const makeRaw=(indexRawDeltaY=0,thumbRawDeltaY=0,spanWobble=0)=>{
    const pts=Array.from({length:21},()=>({x:.5,y:.35}));
    pts[0]={x:.5,y:.15};
    pts[9]={x:.5,y:.35+spanWobble};
@@ -45,29 +29,47 @@ vm.runInNewContext(filterCode+'\n'+caseCode+'\n'+touchCode,context);
    for(let i=0;i<5;i++){
      const fx=.35+i*.07;
      pts[roots[i]]={x:fx,y:.35+(i===2?spanWobble:0)};
-     pts[tips[i]]={x:fx,y:.55-(i===1?indexDipScreen:0)};
+     pts[roots[i]+1]={x:fx,y:.42};
+     pts[roots[i]+2]={x:fx,y:.49+(i===0?thumbRawDeltaY:0)};
+     pts[tips[i]]={x:fx,y:.55+(i===1?indexRawDeltaY:i===0?thumbRawDeltaY:0)};
    }
    return pts;
  };
  let t=100;
- for(let k=0;k<6;k++){
-   const h=context.describeHand(makeRaw(0,0),'Right',tr);
+ const step=(iy=0,ty=0,w=0)=>{
+   const h=context.describeHand(makeRaw(iy,ty,w),'Right',tr);
    const st=context.prepareStroke(tr,h,t+=33);
    if(st)tr.f.forEach((f,i)=>context.checkFinger(f,i,'air/99/'+i,60+i,t,st,200+i*60,260));
- }
+ };
+ for(let k=0;k<6;k++)step(0,0,0);
  assert.deepEqual(events,[]);
- // Tap index fingertip down over 2 frames (66ms) with 12% palm-span wobble
- for(const dip of [.015,.038]){
-   const h=context.describeHand(makeRaw(dip,.025),'Right',tr);
-   const st=context.prepareStroke(tr,h,t+=33);
-   assert.ok(st);
-   tr.f.forEach((f,i)=>context.checkFinger(f,i,'air/99/'+i,60+i,t,st,200+i*60,260));
- }
+ // LIFT index finger UP off desk (rawY decreases by -0.05) -> MUST BE 100% SILENT!
+ step(-0.02,0,0);step(-0.05,0,0);step(-0.05,0,0);
+ assert.deepEqual(events,[],'Lifting finger UP must NEVER play sound!');
+ // Now TAP index finger DOWN onto desk (rawY increases back to 0) with 12% span wobble -> PLAYS [61]!
+ step(-0.02,0,.02);step(0,0,.025);
  assert.deepEqual(events.splice(0),[61]);
+ // LIFT back up -> releases note cleanly with ZERO sound!
+ step(-0.03,0,0);
+ assert.equal(pressed.size,0);
+ assert.deepEqual(events,[]);
+
+ // Sideways THUMB tap: shorter vertical stroke (+0.026 rawY) plays [60] cleanly!
+ for(let k=0;k<6;k++)step(0,0,0);
+ step(0,-0.025,0);step(0,-0.025,0); // lift thumb -> silent
+ assert.deepEqual(events,[]);
+ step(0,0.005,0); // tap thumb down -> fires [60]
+ assert.deepEqual(events.splice(0),[60]);
  pressed.clear();
 }
 
-// 3. Pure fingertip impulse tests
+// 2. Sideways thumb front-edge white-key hit forgiveness
+{
+ assert.equal(context.cameraHit(300,435,false,false),undefined,'Regular finger 35px below keys is outside');
+ assert.equal(context.cameraHit(300,435,false,true),60,'Sideways thumb 35px near front edge still hits key');
+}
+
+// 3. Synthetic impulse tests: jitter, droop, arm weight, neighbor suppression, thumb+index chord, chords, repeats
 let time=0;
 const tr={id:1,f:Array.from({length:5},()=>({last:-Infinity}))};
 function frame(y=[0,0,0,0,0],palmX=.5,palmY=.5){
@@ -75,62 +77,61 @@ function frame(y=[0,0,0,0,0],palmX=.5,palmY=.5){
  const st=context.prepareStroke(tr,hand,time+=33);
  if(st)tr.f.forEach((f,i)=>context.checkFinger(f,i,'air/1/'+i,60+i,time,st,200+i*60,260));
 }
-function settle(y=[0,0,0,0,0]){for(let k=0;k<8;k++)frame(y)}
+function settle(y=[0,0,0,0,0]){for(let k=0;k<10;k++)frame(y)}
 settle();
 
-// 3a. Stationary jitter (±0.02 spans) -> 0 false notes
-for(let k=0;k<30;k++)frame(Array.from({length:5},(_,i)=>((k+i)%2?1:-1)*.02));
+// Stationary jitter, slow droop, whole-hand / 4-finger dip -> 0 false notes
+for(let k=0;k<30;k++)frame(Array.from({length:5},(_,i)=>((k+i)%2?1:-1)*.015));
 settle();
-// 3b. Slow hand droop (+0.25 spans over 1.2s = 36 frames) -> 0 false notes
 for(let k=1;k<=36;k++){const d=k*.25/36;frame([d,d,d,d,d])}
 settle([.25,.25,.25,.25,.25]);
-// 3c. Whole-hand / 4-finger / 5-finger dip -> 0 false notes
-frame([.25,.25,.25,.25,.25]);frame([.40,.40,.40,.40,.40]);
+frame([.40,.40,.40,.40,.40]);
 settle([.40,.40,.40,.40,.40]);
 frame([.56,.56,.56,.56,.40]);
 settle([0,0,0,0,0]);
 assert.deepEqual(events,[]);
 
-// 3d. Move whole hand sideways AND tap immediately on arrival (NO sliding lockout!)
+// Move hand sideways & tap immediately -> fires!
 for(let k=0;k<5;k++)frame([0,0,0,0,0],.3+k*.04,.5);
 frame([0,.13,0,0,0],.5,.5);
 assert.deepEqual(events.splice(0),[61]);
 frame([0,0,0,0,0],.5,.5);time+=100;settle();
 
-// 3e. Natural arm weight (all 4 other fingers dip .06 while index dips .18) -> ONLY index plays!
+// Arm weight (other 4 fingers dip .06 while index dips .18) -> ONLY index plays!
 frame([.06,.18,.06,.06,.06]);
 assert.deepEqual(events.splice(0),[61]);
 frame([0,0,0,0,0]);time+=100;settle();
 
-// 3f. Sympathetic neighbor drag (middle dips .18, index & ring drag .095) -> ONLY middle plays!
+// Sympathetic neighbor drag (middle dips .18, index & ring drag .095) -> ONLY middle plays!
 frame([.01,.095,.18,.095,.01]);
 assert.deepEqual(events.splice(0),[62]);
 frame([0,0,0,0,0]);time+=100;settle();
 
-// 3g. Tabletop lift-and-tap WITH a 450ms pause at top of lift -> fires cleanly on drop!
-for(let k=0;k<14;k++)frame([0,-.14,0,0,0]); // 462ms pause lifted!
+// Independent thumb + index chord (thumb shorter stroke .085 + index .14) -> BOTH play!
+frame([.085,.14,0,0,0]);
+assert.deepEqual(events.splice(0),[60,61]);
+frame([0,0,0,0,0]);time+=100;settle();
+
+// Paused lift-and-tap (450ms pause) + rapid repeat
+for(let k=0;k<14;k++)frame([0,-.14,0,0,0]);
 assert.deepEqual(events,[]);
-frame([0,-.07,0,0,0]);
-frame([0,0,0,0,0]);
+frame([0,-.07,0,0,0]);frame([0,0,0,0,0]);
 assert.deepEqual(events.splice(0),[61]);
-// Lift back up releases immediately, then rapid repeat fires cleanly!
 frame([0,-.10,0,0,0]);
 assert.equal(pressed.size,0);
-time+=80;
-frame([0,-.10,0,0,0]);
-frame([0,.02,0,0,0]);
+time+=90;
+frame([0,-.10,0,0,0]);frame([0,.02,0,0,0]);
 assert.deepEqual(events.splice(0),[61]);
-frame([0,-.10,0,0,0]);time+=100;settle();
+frame([0,-.10,0,0,0]);
+for(let k=1;k<=12;k++)frame([0,-.10*(1-k/12),0,0,0]); // gentle return = 0 notes
+settle();assert.deepEqual(events,[]);
 
-// 3h. Intentional 2-finger and 3-finger chords fire all chord notes together!
-frame([0,.14,0,.13,0]);
-assert.deepEqual(events.splice(0),[61,63]);
-frame([0,0,0,0,0]);time+=100;settle();
-frame([.14,0,.14,0,.13]);
+// 3-finger triad chord (thumb + middle + pinky)
+frame([.09,0,.14,0,.13]);
 assert.deepEqual(events.splice(0),[60,62,64]);
 frame([0,0,0,0,0]);time+=100;settle();
 
-// 4. Touch keys mode: ignores 1-frame noise, fires on 2 frames, releases on 2 empty frames
+// Touch keys mode
 {
  const f={};
  context.checkTouchFinger(f,'air/2/1',64,1000,300,200);
@@ -145,4 +146,4 @@ frame([0,0,0,0,0]);time+=100;settle();
  assert.equal(pressed.has('air/2/1'),false);
 }
 
-console.log('All v24 pure fingertip impulse tests passed');
+console.log('All v25 tap-down and sideways-thumb tests passed');

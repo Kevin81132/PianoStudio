@@ -1,4 +1,15 @@
-PIANO STUDIO 24 (v24)
+PIANO STUDIO 25 (v25)
+
+WHAT'S NEW IN v25
+- Fixed Front camera (180°) tap direction: sound now plays strictly when
+  your fingertip taps DOWN onto a key and releases cleanly when lifted
+  (never playing on lift).
+- Sideways thumb tuning: tracks the outer-side contact pad of the thumb,
+  adapts stroke sensitivity (72%) for the thumb's shorter sideways tap,
+  adds extra front-edge white-key reach, and keeps thumb chords
+  independent from neighboring fingers.
+- 300 ms rolling lift-to-tap window, mint lift-ready dot feedback, and
+  cleaner desk-bounce rejection.
 
 WHAT'S NEW IN v24
 - Pure fingertip impulse tracking: tracks only each fingertip's own

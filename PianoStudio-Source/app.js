@@ -1820,24 +1820,37 @@ function smoothModel(tr,rawPoints,dt){
 }
 function describeHand(points,sideLabel='',tr=null){
  const aspect=feed.videoHeight/feed.videoWidth||.75;
- // View-corrected screen space: +Y is ALWAYS down on screen in every camera view.
- const sxy=points.map(p=>[flipX?1-p.x:p.x,(flipY?1-p.y:p.y)*aspect]);
+ // Physical gravity points along +rawY for every right-side-up camera (including Front 180°),
+ // and only flips if the camera itself is physically upside-down ('vertical').
+ const gravSign=$('orientation')?.value==='vertical'?-1:1;
+ const rxy=points.map(p=>[p.x,p.y*aspect*gravSign]);
  const palmIdx=[0,5,9,13,17];
- const palmX=palmIdx.reduce((s,k)=>s+sxy[k][0],0)/5;
- const palmY=palmIdx.reduce((s,k)=>s+sxy[k][1],0)/5;
- const rawSpan=Math.max(.04,Math.hypot(sxy[9][0]-sxy[0][0],sxy[9][1]-sxy[0][1]));
+ const palmX=palmIdx.reduce((s,k)=>s+rxy[k][0],0)/5;
+ const palmY=palmIdx.reduce((s,k)=>s+rxy[k][1],0)/5;
+ const rawSpan=Math.max(.04,Math.hypot(rxy[9][0]-rxy[0][0],rxy[9][1]-rxy[0][1]));
  // Heavily smooth palm span so moving one fingertip never rescales the other four.
  const size=tr?(tr.spanSmooth=tr.spanSmooth?mix(tr.spanSmooth,rawSpan,.05):rawSpan):rawSpan;
- // Track ONLY each fingertip's 2D screen-space position relative to the rigid palm anchor.
- const fingers=taps.map(f=>{
-   const tip=sxy[f];
+ // Track ONLY each fingertip's 2D motion relative to the rigid palm anchor.
+ // Thumb lies sideways on piano keys: use the outer-side contact pad (78% tip + 22% IP)
+ // and blend drop relative to palm + thumb MCP so sideways thumb taps feel natural.
+ const fingers=taps.map((f,i)=>{
+   if(i===0){
+     const padX=mix(points[4].x,points[3].x,.22);
+     const padY=mix(points[4].y,points[3].y,.22);
+     const padRY=padY*aspect*gravSign;
+     const relX=(padX-palmX)/size;
+     const relY=((padRY-palmY)*.65+(padRY-rxy[2][1])*.35)/size;
+     return {x:videoX(padX),y:videoY(padY),v:[relX,relY]};
+   }
+   const tip=rxy[f];
    return {
      x:videoX(points[f].x),
      y:videoY(points[f].y),
      v:[(tip[0]-palmX)/size,(tip[1]-palmY)/size]
    };
  });
- const side=sideLabel==='Left'?0:sideLabel==='Right'?1:(sxy[5][0]<sxy[17][0]?1:0);
+ const sx5=flipX?1-points[5].x:points[5].x,sx17=flipX?1-points[17].x:points[17].x;
+ const side=sideLabel==='Left'?0:sideLabel==='Right'?1:(sx5<sx17?1:0);
  return {x:points[9].x,y:points[9].y,palmX,palmY,fingers,side,sideLabel,size};
 }
 function calibrationText(){
@@ -1908,10 +1921,11 @@ if($('tapMode'))$('tapMode').onchange=()=>{
  calibrationText();
  try{localStorage.setItem('studioTapMode',$('tapMode').value)}catch{}
 };
-function cameraHit(x,y,strict=false){
- const edgeY=strict?0:Math.min(26,kh*.10);
+function cameraHit(x,y,strict=false,isThumb=false){
+ const edgeTop=strict?0:Math.min(26,kh*.10);
+ const edgeBottom=strict?0:(isThumb?Math.min(44,kh*.18):Math.min(26,kh*.10));
  const edgeX=strict?0:Math.min(18,unit*.28);
- if(y<topY-edgeY||y>topY+kh+edgeY||x<10-edgeX||x>W-10+edgeX)return undefined;
+ if(y<topY-edgeTop||y>topY+kh+edgeBottom||x<10-edgeX||x>W-10+edgeX)return undefined;
  return hit(clamp(x,10,W-10),clamp(y,topY,topY+kh));
 }
 function tapStatus(message){
@@ -1930,18 +1944,18 @@ function tapFeedback(hands,now){
  const calibrated=hands.every(h=>fitted[h.side]);
  tapStatus((calibrated?'Calibrated':'Fingertip tap')+' • Hover over keys and tap a fingertip down.');
 }
-// Pure fingertip impulse tap detector (v24):
-// Tracks ONLY each fingertip's downward motion relative to the rigid palm center
-// (no noisy 3D worldLandmarks or occluded PIP/DIP joint angles, no sliding lockout,
-// no drifting baseline). A tap requires BOTH crisp downward fingertip travel AND
-// downward fingertip speed over a 220ms rolling window, with 4th-finger floor
-// subtraction and winner-take-all neighbor isolation.
+// Pure fingertip impulse tap detector (v25):
+// Measures each fingertip's physical DOWNWARD tap (+rawY in camera gravity) relative
+// to the rigid palm center. Plays ONLY on downward strike, NEVER on lift.
+// Thumb uses its sideways contact pad, shorter stroke scale (0.72), and independent
+// isolation so thumb chords and melodies play effortlessly.
+const tipScale=[.72,1,1,.95,.90];
 function resetStroke(tr,now){
  tr.previousAt=now;
  tr.f.forEach((f,i)=>{
    releaseNote('air/'+tr.id+'/'+i);
    Object.assign(f,{
-     lock:false,lockLow:0,lockX:0,charge:0,hist:[],
+     lock:false,lockLow:0,lockX:0,charge:0,lifting:false,hist:[],
      aimKey:undefined,aimX:0,aimAt:-Infinity,
      rearmAfter:0,lastValidKey:undefined,lastValidAt:-Infinity
    });
@@ -1955,21 +1969,23 @@ function prepareStroke(tr,hand,now,profile=null){
  if(gap>320||palmJump>.35){resetStroke(tr,now);return null}
 
  const s=+$('sensitivity').value;
- const travelThresh=.145-.011*s; // s=5 -> 0.090 palm-spans (~9px); s=1 -> 0.134; s=9 -> 0.046
- const velThresh=1.15-.085*s;    // s=5 -> 0.725 spans/s; s=1 -> 1.065; s=9 -> 0.385
+ const baseTravel=.140-.011*s; // s=5 -> 0.085 palm-spans; thumb -> 0.061
+ const baseVel=1.10-.082*s;    // s=5 -> 0.69 spans/s; thumb -> 0.50
+ const travelThresh=tipScale.map(sc=>baseTravel*sc);
+ const velThresh=tipScale.map(sc=>baseVel*sc);
 
  const pos=hand.fingers.map(({v},i)=>{
    const fit=profile?.[i];
    return fit?dot(v,fit.d)/Math.sqrt(fit.len):v[1];
  });
 
- // Update each fingertip's 220ms rolling history and compute raw downward travel & speed.
+ // Update each fingertip's 300ms rolling history and compute raw downward travel & speed.
  const rawTravel=[],rawVel=[];
  for(let i=0;i<5;i++){
    const f=tr.f[i];
    if(!f.hist)f.hist=[];
    f.hist.push({t:now,p:pos[i]});
-   while(f.hist.length>1&&now-f.hist[0].t>220)f.hist.shift();
+   while(f.hist.length>1&&now-f.hist[0].t>300)f.hist.shift();
    let minP=pos[i];
    for(const h of f.hist)if(h.p<minP)minP=h.p;
    rawTravel.push(pos[i]-minP);
@@ -1990,17 +2006,19 @@ function prepareStroke(tr,hand,now,profile=null){
  const travel=rawTravel.map(v=>Math.max(0,v-tFloor));
  const vel=rawVel.map(v=>Math.max(0,v-vFloor));
 
- // Both travel AND speed must cross threshold (rejects 1-frame jitter AND slow hand droop).
- const rawScore=travel.map((t,i)=>Math.min(t/travelThresh,vel[i]/velThresh));
+ // Both downward travel AND downward speed must cross threshold (never fires on lift or slow droop).
+ const rawScore=travel.map((t,i)=>Math.min(t/travelThresh[i],vel[i]/velThresh[i]));
  const maxScore=Math.max(...rawScore);
- // Winner-take-all neighbor isolation: suppress weaker sympathetic drag on neighboring fingers
- // while keeping intentional 2- and 3-finger chords firing together cleanly.
+ // Winner-take-all neighbor isolation across tendon-coupled fingers (1-2, 2-3, 3-4).
+ // Thumb (0) is anatomically independent so thumb + index/middle chords fire cleanly.
  const score=rawScore.map((sc,i)=>{
    if(maxScore<.90||sc>=maxScore*.65)return sc;
-   const leftN=i>0?rawScore[i-1]:0,rightN=i<4?rawScore[i+1]:0;
-   const strongNeighbor=Math.max(leftN,rightN);
-   if(strongNeighbor>=.85&&strongNeighbor>sc*1.35)return sc*.25;
-   if(maxScore>=1.15&&sc<maxScore*.55)return sc*.25;
+   if(i>0){
+     const leftN=i>1?rawScore[i-1]:0,rightN=i<4?rawScore[i+1]:0;
+     const strongNeighbor=Math.max(leftN,rightN);
+     if(strongNeighbor>=.85&&strongNeighbor>sc*1.35)return sc*.25;
+   }
+   if(maxScore>=1.15&&sc<maxScore*.52)return sc*.25;
    return sc;
  });
 
@@ -2008,19 +2026,20 @@ function prepareStroke(tr,hand,now,profile=null){
 }
 function checkFinger(f,i,id,p,now,st,x,y){
  const pos=st.pos[i],rawVel=st.rawVel[i],sc=st.score[i];
- const travelThresh=st.travelThresh,velThresh=st.velThresh;
+ const travelThresh=st.travelThresh[i],velThresh=st.velThresh[i];
  f.charge=clamp(sc,0,1);
+ f.lifting=!f.lock&&rawVel<-velThresh*.45;
 
  if(p){f.lastValidKey=p;f.lastValidAt=now}
 
  // Hold note while fingertip stays down; release cleanly the moment it lifts back up or leaves key.
  if(f.lock){
    f.lockLow=Math.max(f.lockLow,pos);
-   const lifted=(f.lockLow-pos)>=travelThresh*.42||rawVel<=-velThresh*.45;
+   const lifted=(f.lockLow-pos)>=travelThresh*.45||rawVel<=-velThresh*.50;
    const movedOff=!p||(Math.abs(p-f.key)>1&&Math.abs(x-(f.lockX??x))>unit*.7);
    if(lifted||movedOff||now-f.last>1100){
      releaseNote(id);
-     f.lock=false;f.rearmAfter=now+75;
+     f.lock=false;f.rearmAfter=now+85;
      f.hist=[{t:now,p:pos}];
    }
    return;
@@ -2033,15 +2052,15 @@ function checkFinger(f,i,id,p,now,st,x,y){
    f.aimKey=undefined;
  }
 
- // Fire immediately on crisp fingertip tap impulse!
- if(sc>=1&&now>=(f.rearmAfter||0)&&now-f.last>=80){
+ // Fire immediately on crisp downward fingertip tap impulse!
+ if(sc>=1&&now>=(f.rearmAfter||0)&&now-f.last>=85){
    const aimedBlack=f.aimKey&&keys[f.aimKey]?.black&&Math.abs(x-f.aimX)<unit*.38;
    let pitch=aimedBlack?f.aimKey:(p||f.aimKey);
    if(!pitch&&now-f.lastValidAt<160)pitch=f.lastValidKey;
    if(!pitch){outsideTap=now;return}
    f.lock=true;f.lockLow=pos;f.lockX=x;f.last=now;f.key=pitch;
    f.hist=[{t:now,p:pos}];f.aimKey=undefined;
-   const velMidi=clamp(Math.round(78+Math.min(1,(sc-1)/1.4)*38),72,116);
+   const velMidi=clamp(Math.round(72+Math.min(1,(sc-1)/1.4)*44),68,118);
    pressNote(id,pitch,velMidi);
    if(pressed.has(id)){
      lastTap=now;lastTapPitch=noteText(pitch);
@@ -2133,7 +2152,7 @@ function trackHands(points,now=performance.now(),worlds=[],sides=[]){
      const f=tr.f[i],id='air/'+tr.id+'/'+i;
      // Micro-deadzone (1.4px) eliminates residual sub-pixel tremor while stationary.
      if(f.sx==null||Math.hypot(x-f.sx,y-f.sy)>1.4){f.sx=x;f.sy=y}
-     const p=cameraHit(f.sx,f.sy,touchMode);
+     const p=cameraHit(f.sx,f.sy,touchMode,i===0);
      if(!cal&&$('air').checked){
        if(touchMode)checkTouchFinger(f,id,p,now,f.sx,f.sy);
        else if(stroke)checkFinger(f,i,id,p,now,stroke,f.sx,f.sy);
@@ -2143,7 +2162,7 @@ function trackHands(points,now=performance.now(),worlds=[],sides=[]){
        const k=keys[p];
        const kx=10+(k.x-left)*unit,kw=unit*(k.black?.612:1)-2,khKey=kh*(k.black?.615:1);
        c.save();
-       c.fillStyle='rgba(97,255,218,.18)';
+       c.fillStyle=f.lifting?'rgba(97,255,218,.28)':'rgba(97,255,218,.18)';
        c.beginPath();c.roundRect(kx-kw/2,topY,kw,khKey,3);c.fill();
        c.restore();
      }
@@ -2157,7 +2176,7 @@ function trackHands(points,now=performance.now(),worlds=[],sides=[]){
        c.restore();
      }
      c.beginPath();c.arc(f.sx,f.sy,radius,0,Math.PI*2);
-     c.fillStyle=isPressed?'#ffb644':p?'#ffffffeb':'#ffffff66';c.fill();
+     c.fillStyle=isPressed?'#ffb644':f.lifting?'#61ffda':p?'#ffffffeb':'#ffffff66';c.fill();
      c.strokeStyle=isPressed?'#7a4400':p?'#0a4f46':'#123c44';c.lineWidth=p?2:1.5;c.stroke();
      if(isPressed&&p){
        c.save();

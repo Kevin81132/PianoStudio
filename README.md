@@ -2,13 +2,14 @@
 
 Play music, visualize realistic 3D hand movements, and play directly on your table or in the air using your webcam.
 
-**Current version: `v24`**
+**Current version: `v25`**
 
 ## Versions
 
 | Version | Tag | Highlights |
 | --- | --- | --- |
-| **v24** *(Current)* | `v24` | Pure **fingertip impulse detector**: removed noisy 3D `worldLandmarks` and occluded PIP/DIP whole-finger curl ratios—now tracks only each fingertip's downward travel + velocity over a 220 ms rolling window relative to the rigid palm anchor. Removed sliding/arm-weight lockouts that missed taps, kept 4th-finger floor subtraction & winner-take-all neighbor isolation, and simplified visuals to clean fingertip dots. |
+| **v25** *(Current)* | `v25` | Fixed `Front camera (180°)` tap-down vs lift gravity direction so sound plays strictly on physical **downward tap** (and releases on lift, never playing on lift); tuned **sideways thumb** geometry (outer-side contact pad, 72% stroke scale, front-edge white-key forgiveness, and thumb independence for chords); 300 ms lift-to-tap window + mint lift-ready indicator. |
+| **v24** | `v24` | Pure **fingertip impulse detector**: removed noisy 3D `worldLandmarks` and occluded PIP/DIP whole-finger curl ratios—tracks only each fingertip's downward travel + velocity relative to the rigid palm anchor with 4th-finger floor subtraction & winner-take-all neighbor isolation. |
 | **v23** | `v23` | Direct zero-copy GPU MediaPipe tracking straight from `<video>`, fixed inverted vertical tap axis in `Front camera (180°)` view, smoothed palm-span normalization, winner-take-all finger isolation, and improved **Touch keys** mode. |
 | **v22** | `v22` | Overhauled camera hand tracking stability: GPU-first MediaPipe delegate, removed noisy optical-flow block matching, added One-Euro landmark smoothing, 3D metric MCP/PIP joint-bend detection (`worldLandmarks`), subtle finger-skeleton overlay, and selectable **Tap / Curl** vs **Touch keys** modes. |
 | **v21** | `v21` | Rebuilt camera tap detection combining 2D finger curl ratio, downward strike detection, and tabletop lift-and-tap; live hovered-key highlight, black-key aim preservation, saved Sensitivity readout, and in-app version badge & changelog modal. |
