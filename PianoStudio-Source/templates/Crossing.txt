@@ -1,0 +1,18 @@
+BPM 110
+beat,note,duration,hand
+0,C3,0.6,LH
+0,G4,0.6,RH
+1,G3,0.6,LH
+1,E4,0.6,RH
+2,E4,0.6,LH
+2,C4,0.6,RH
+3,C5,0.6,LH
+3,G3,0.6,RH
+4,E5,0.6,LH
+4,C3,0.6,RH
+5,C5,0.6,LH
+5,G3,0.6,RH
+6,G3,0.6,LH
+6,E4,0.6,RH
+7,C3+G3,1,LH
+7,C4+E4+G4,1,RH

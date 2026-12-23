@@ -1,0 +1,186 @@
+<!doctype html><html lang="en"><!--LOCAL_PLAYER--><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2236%22%20height%3D%2236%22%20viewBox%3D%220%200%2040%2040%22%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2212%22%20fill%3D%22%23103f46%22/%3E%3Cpath%20stroke%3D%22%237cf2cf%22%20stroke-width%3D%223.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20fill%3D%22none%22%20d%3D%22M5%2022h4l4-9%205%2016%206-20%204%2011h6%22/%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2227%22%20r%3D%223%22%20fill%3D%22%2382baff%22/%3E%3C/svg%3E"><title>Piano Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#141720;color:#f5f6fb;font:14px system-ui,sans-serif;--mint:#0b7567;--left:#6dbbff;--right:#c3a0ff}main{grid-template-columns:minmax(0,1fr);height:100dvh;min-height:640px;display:grid;grid-template-rows:64px minmax(210px,30%) 72px 40px 1fr}
+header,nav,.row,aside,.legend,button{display:flex;align-items:center;gap:14px}
+header,nav,.legend{padding:0 3vw}header{background:#1b1f2b;border-bottom:1px solid #333845}
+strong{font-size:20px;letter-spacing:-.7px}b{color:var(--mint)}.sp{flex:1}
+button,select{color:inherit;background:#292e3c;border:1px solid #414754;border-radius:9px;font:600 14px system-ui;padding:10px 14px;cursor:pointer;justify-content:center;gap:8px}button:hover,select:hover{background:#363e4e}button:disabled{opacity:.35;cursor:default}
+select{max-width:33vw;min-width:190px}svg{display:block}button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#add{background:transparent;color:var(--mint);border-color:#44776f}#add:hover{background:#23403e}
+section{display:flex;background:#fbfaf6;color:#242737;padding:12px 2vw;position:relative}
+#paper{flex:1;min-width:0;position:relative;overflow:hidden}#paper svg{width:100%!important;height:100%!important}
+aside{flex-direction:column;justify-content:center;border-left:1px solid #deddd9;width:18%;min-width:168px;gap:8px}
+small,.caps{font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase}
+aside svg{width:90%;max-height:58%}aside small{color:#787985}#pedtext{font-size:12px;font-weight:600;height:18px}
+nav{gap:20px;background:#202431;border-bottom:1px solid #343946;font-variant-numeric:tabular-nums}
+#play{background:var(--mint);color:#14282a;border:none;width:50px;height:50px;border-radius:50%}#play:hover{filter:brightness(1.09)}
+#play svg{fill:currentColor;stroke:none;width:24px;height:24px}.ghost{padding:6px;border:0;background:none}
+input{cursor:pointer;accent-color:var(--mint);min-width:0;margin:0}input[type=range]{height:5px}
+#seek{flex:1;width:40px}#speed{width:11vw}#rate{color:var(--mint);width:56px;padding:6px 0}
+#duration,.caps,.legend{color:#aab1c5}.divider{height:32px;border-left:1px solid #464a59}
+.legend{gap:20px;font-size:12px;font-weight:600;background:#171b26}.legend span,label{display:flex;align-items:center;gap:7px;cursor:pointer}i{width:9px;height:9px;border-radius:50%;background:var(--left)}.rh{background:var(--right)}
+#stage{position:relative;overflow:hidden}canvas{width:100%;height:100%;display:block}
+dialog{background:#1e2330;color:white;border:1px solid #484e60;border-radius:16px;width:min(470px,96%)}dialog::backdrop{background:#090b12ab}dialog p{color:#bec6d9;line-height:1.5}#list .row{padding:8px 0;border-top:1px solid #343948}#list .row button:first-child{flex:1;overflow-wrap:anywhere;justify-content:start}#msg{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:#292e3c;border:1px solid #586276;border-radius:10px;padding:12px;z-index:5}body.drag:after{content:"Drop song files to add to Songs";position:fixed;inset:10px;background:#16232beb;border:3px dashed var(--mint);color:var(--mint);display:grid;place-items:center;font-size:24px;pointer-events:none}
+@media(max-width:800px){header,nav,.legend{gap:8px;padding:0 10px}header strong,.caps,.divider,.hide{display:none}select{min-width:80px;flex:1}aside{min-width:112px}button{padding:9px;font-size:12px}nav{font-size:12px}#play{width:40px;height:40px;padding:8px}.legend{font-size:11px}}
+@media(max-width:520px){header svg,.legend .sp,#duration{display:none}.legend{flex-wrap:wrap;justify-content:center}aside{min-width:78px}aside small,#pedtext{font-size:9px}#speed{width:16vw}nav{gap:4px}#rate{width:42px}main{grid-template-rows:60px 210px 65px 56px 1fr}}
+body{background:#edf4f2;color:#182f39;--mint:#086e61;--left:#4686ee;--right:#10a991}
+main{grid-template-rows:60px 48px minmax(195px,31%) 60px 46px 1fr}
+header,nav,.legend,.tools{padding:0 2vw;border-bottom:1px solid #d5e1df;background:white}
+header strong{color:#0a4f46}
+button,select{background:white;border:1px solid #d0deda;border-radius:7px;color:#234346;font-size:13px;padding:8px 13px}
+button:hover,select:hover,.ghost:hover{background:#e5f4ee}
+#add,#play{background:#086e61;color:#fff}
+#add:hover{background:#035447}
+#play{width:39px;height:39px;border-radius:9px;padding:8px}
+#duration,.caps,.legend,aside small{color:#536e72}
+.divider{border-color:#dbe5e5}
+.tools,.group,.transport{display:flex;align-items:center;gap:7px}
+.tools{background:#eff6f4;font-size:13px;gap:14px}
+.tools strong{font-size:15px;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38vw}
+.group{gap:0;border:1px solid #cfdfdc;border-radius:7px;overflow:hidden;background:white}
+.group button{border:0;border-radius:0;font-size:12px;padding:6px 12px}
+.group button[aria-pressed=true]{background:#086e61;color:white}
+#tempo{color:#345c56;font-variant-numeric:tabular-nums}
+section{margin:0 1.1vw;border:1px solid #d0dfdc;border-radius:11px;background:white;padding:6px 1vw}
+aside{width:14%;min-width:135px}
+nav{gap:12px}
+.legend{gap:16px;background:#f6faf9;color:#395958}
+.legend span{cursor:default}
+#now,#upcoming{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:21vw}
+#now{color:#086e61}
+#measure{min-width:120px;justify-content:center}
+#stage{background:#eff5f3}
+dialog{background:white;color:#163835;border-color:#cfdfda}
+dialog p{color:#50696c}
+#list .row{border-color:#d4dfdd}
+#msg{color:white}
+@media(max-width:1050px){#quick,#upcoming,.nextLabel{display:none!important}.legend{gap:10px}}
+@media(max-width:760px){.tools strong,.tools .caps,#now,.nowLabel,#tempo,.legend>span:nth-child(-n+2){display:none!important}.tools{gap:5px}.group button{padding:7px}nav{gap:7px}aside{min-width:90px}#measure{min-width:0}.legend{justify-content:center}#speed{width:14vw}header{gap:6px}header button{padding:7px}}
+@media(max-width:520px){main{grid-template-rows:53px 45px 195px 52px 44px 1fr}#measure{font-size:10px}.group button{font-size:11px;padding:6px}.transport{gap:1px}.tools{gap:1px}aside{min-width:65px}nav{gap:4px}#play{width:32px;height:32px}#speed{width:14vw}#rate{width:40px}header select{min-width:55px}#add{font-size:11px}.legend{gap:6px}}
+@media(max-width:520px){header>svg{display:block;width:28px;height:28px}header{justify-content:space-between}header .sp{display:none}#stage{align-self:start;height:min(100%,65vw)}main{background:#e8f1ef;grid-template-rows:53px 45px minmax(210px,38vh) 52px 44px 1fr}.legend .sp{display:none}}
+#simplifyLabel{font-weight:600;font-size:13px;white-space:nowrap}
+#sound{flex-shrink:0}
+@media(min-width:761px) and (max-width:1170px){header strong,header .sp{display:none}header{gap:7px}#songs{flex:1;min-width:80px}}
+@media(max-width:760px){header{flex-wrap:wrap;justify-content:center;align-content:center;gap:7px}header .sp{display:none}#sound,#simplifyLabel{order:2}#sound{margin-left:10vw}#simplifyLabel{margin-right:10vw;font-size:12px}main{grid-template-rows:92px 45px minmax(195px,31%) 52px 44px 1fr}#songs{max-width:45vw}}
+@media(max-width:520px){header>svg{display:none}#songs{max-width:42vw}#sound,#simplifyLabel{margin:0}header{justify-content:center}}
+#setupHands{padding:5px 9px;color:#087766;font-size:12px}
+#scan{width:min(560px,96vw);padding:22px;max-height:92vh}
+#scan .row{flex-wrap:wrap;gap:8px}#scan h2{margin:0;font-size:21px;letter-spacing:-.6px}
+#scan p,#scan summary{font-size:14px}#scan summary{cursor:pointer;font-weight:650}
+#scan details{border-top:1px solid #d5e1df;margin-top:16px;padding-top:14px}
+#scan button{padding:9px 12px;font-size:13px}#scan button.primary{background:#087766;color:white}
+#scan [hidden]{display:none!important}#scan select{width:auto;min-width:100px}
+#scan video,#scan canvas{display:block;width:100%;height:auto;max-height:36vh;object-fit:contain;background:#142731;border-radius:12px;margin:12px 0}
+#scanStatus{padding:11px 14px;background:#eff8f5;border-radius:9px;color:#136b60!important}
+#scan label{font-size:13px}#scan input[type=range]{flex:1}
+@media(max-width:1150px){#upcoming,.nextLabel{display:none!important}}
+@media(max-width:850px){#now,.nowLabel{display:none!important}}
+@media(max-width:440px){.legend{font-size:10px;gap:5px}#setupHands{padding:4px;font-size:10px}.legend label{gap:2px}}
+#humanLabel{font-weight:600;font-size:13px;white-space:nowrap}
+@media(min-width:761px) and (max-width:1280px){header strong,header .sp{display:none}header{gap:7px}#songs{flex:1;min-width:65px}}
+@media(max-width:850px){header{gap:5px}header button{padding:7px}#humanLabel,#simplifyLabel{font-size:11px;gap:3px}}
+@media(max-width:760px){#humanLabel{order:2}#sound,#simplifyLabel{margin:0}header:after{content:"";flex-basis:100%;order:1;height:0}header{row-gap:2px}}
+@media(max-width:390px){#sound button{padding:6px 4px;font-size:10px}#humanLabel,#simplifyLabel{font-size:10px}header input{margin:0}}
+#humanLabel{gap:5px;padding:7px 9px}#humanLabel[aria-pressed=true]{background:#086e61;color:white;border-color:#086e61}#humanState{min-width:2em;text-transform:uppercase;font-size:.85em;font-weight:800}
+@media(max-width:850px){#humanLabel{padding:6px 4px;gap:2px}}
+#modeSwitch{flex:none}#repeat{font-size:12px;padding:7px 10px;white-space:nowrap}#repeat[aria-pressed=true],#webcam,#midiIn[aria-pressed=true]{color:white;background:#086e61}
+#studioLive,#playStrip,.live section,.live nav,.live #parts,.live .transport,.live #tempo,.live #humanLabel,.live #simplifyLabel,.live .legend .nextLabel,.live #upcoming{display:none!important}
+.live #studioLive{display:grid!important;grid-template-columns:1fr 1.15fr;gap:14px;padding:0 2vw 8px;min-height:0}
+.live #playStrip{display:flex!important;align-items:center;gap:14px;padding:0 2vw;background:white;font-size:12px;color:#42625f;flex-wrap:wrap}
+.live #stage{touch-action:none;cursor:pointer}
+.live #stage canvas:not(#piano){pointer-events:none}
+#cameraBox,#playCard{border-radius:12px;overflow:hidden;position:relative}
+#cameraBox{background:#102e34;color:white;display:grid;place-items:center}
+#feed,#tracking{position:absolute;width:100%;height:100%;object-fit:contain;inset:0}
+#tracking{pointer-events:none}
+#emptyFeed{text-align:center}#emptyFeed span{display:block;color:#a8c6c6;margin-top:8px;font-size:12px}
+#playCard{background:white;border:1px solid #d5e1df;display:flex;flex-direction:column;justify-content:space-evenly;padding:8px 18px;font-size:13px;gap:5px}
+#playCard .row{gap:9px}#playCard button,#device{font-size:12px;padding:6px 9px;white-space:nowrap}
+#device{min-width:60px;flex:1;max-width:22vw}#challenge{font-size:clamp(16px,1.8vw,28px);color:#086e61}
+#prompt,#camNote{color:#50696c;font-size:12px}#camNote{flex:1}#playCard small{color:#57716d}#octLabel{opacity:1;color:#086e61}
+#scan #compare{display:block;width:100%;height:128px;background:#eff7f5}
+#scan #snap,#scan #preview{max-height:24vh}#scan #scanStatus{margin:8px 0}
+@media(min-width:761px){main.live{grid-template-rows:60px 48px minmax(238px,33%) 54px 46px 1fr}}
+@media(max-width:1120px){#quick{display:none}#hint{display:none}#piece{max-width:20vw}}
+@media(max-width:960px){#tempo{display:none}#playCard{padding:7px}#playCard .row{gap:4px}#playCard button{font-size:11px}}
+@media(max-width:760px){.live header{flex-wrap:nowrap}.live header:after{display:none}.live #sound{display:none}main.live{grid-template-rows:52px 44px auto 50px 44px minmax(230px,1fr);height:auto;min-height:100dvh}.live #studioLive{grid-template-columns:1fr;gap:6px}#cameraBox{height:22vh}#playCard{min-height:190px}#device{max-width:36vw}#playStrip{gap:4px!important}#playStrip button,#modeSwitch button,#parts button,#repeat{font-size:10px;padding:5px}#repeat{font-size:0}#repeat:before{content:'↻';font-size:17px}#hint,.tools .sp,#parts{display:none}#modeSwitch{margin-right:auto}.live #piece{display:block;max-width:45vw}.live #stage{height:100%}}
+main.live{grid-template-rows:60px 46px auto 48px 40px minmax(290px,1fr);height:100dvh;background:#e8f1ef}
+.live #studioLive{display:flex!important;padding:0 2vw 8px;align-items:stretch}
+#playCard,#tableControls{background:white;border:1px solid #d5e1df;border-radius:12px;padding:12px 16px;flex:1;min-width:0;gap:7px;display:flex;flex-direction:column;justify-content:center}
+#tableControls{flex:1.55;font-size:12px}#tableControls .row{gap:10px;flex-wrap:wrap}
+#tableControls button,#tableControls select{padding:7px 10px;font-size:12px;min-width:0}
+#tableControls label{white-space:nowrap}#tableControls input[type=range]{width:clamp(50px,6vw,104px)}
+#camNote{color:#145c55;font-weight:600;line-height:1.4}#stats{font-variant-numeric:tabular-nums;color:#5e707b;font-size:11px}
+#webcam{background:#087766;color:white}#challenge{font-size:20px;line-height:1.1}#prompt{line-height:1.4}
+#feed,#tracking{display:none}.table #feed,.table #tracking{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+.table #stage{height:100%;width:100%;justify-self:center;align-self:stretch;background:#102e34}
+.table #piano{position:relative;z-index:1}.table #tracking{z-index:4}.table #stage canvas:not(#piano):not(#tracking){z-index:3;opacity:.48!important}
+.table .legend label:last-child{display:none}
+#adjust{display:none!important}.table #adjust{display:flex!important}
+@media(max-width:980px){#playCard,#tableControls{padding:8px;gap:6px}#tableControls .row{gap:5px}.live #studioLive{gap:6px}#tableControls select{max-width:15vw}#hint{display:none}}
+@media(max-width:760px){main.live{height:auto;min-height:100dvh;grid-template-rows:50px 40px auto auto 44px minmax(240px,48vh)}.live #studioLive{flex-direction:column}.live #playStrip{min-height:48px}#playCard{min-height:0}#tableControls select{max-width:28vw}#playCard .row{gap:8px}#challenge{font-size:16px}#tableControls .row{gap:6px}.live #stage{height:100%}}
+#storage17{font-size:11px;background:transparent;border:0;padding:4px;line-height:1.2;font-weight:650;max-width:180px}
+#storage17:hover{text-decoration:underline}
+#library{max-height:88vh;overflow:auto;width:min(560px,96%)}
+#storePanel{padding:14px;background:#edf7f3;border-radius:10px;margin-top:12px}
+#storePanel [hidden]{display:none!important}#storePanel .row{flex-wrap:wrap;gap:6px;margin-top:8px}#storePanel button{font-size:12px;padding:7px 10px}
+#details17{color:#095b51;font-weight:650}#storePanel p{margin:8px 0 0;font-size:12px}
+@media(max-width:1100px){#storage17{display:none}}
+#tableControls #orientation{max-width:unset;padding:6px;min-width:0}#tableControls #device{min-width:88px}
+@media(max-width:1100px){#tableControls #orientation{max-width:140px}}
+</style>
+<main><header><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#103f46"/><path stroke="#7cf2cf" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M5 22h4l4-9 5 16 6-20 4 11h6"/><circle cx="32" cy="27" r="3" fill="#82baff"/></svg><strong>Piano Studio</strong><div class="sp"></div>
+<div class="group" id="sound" aria-label="Sound mode"><button data-sound="piano" aria-pressed="true" title="Natural piano decay and room resonance">Real Piano</button><button data-sound="midi" aria-pressed="false" title="Short release with MIDI pedal timing">MIDI</button></div>
+<button type="button" id="humanLabel" aria-label="Humanize" aria-pressed="true" title="Softer attacks, MIDI dynamics and 27% timing correction. Dense runs keep their timing.">Humanize <span id="humanState">On</span></button>
+<label id="simplifyLabel" title="Reduce dense chords to at most three notes per hand"><input type="checkbox" id="simplify">Simplify chords</label>
+<select id="songs" aria-label="Select song"></select>
+<button id="manage"><svg viewBox="0 0 24 24"><path d="M3 5h12M3 10h10M3 15h6m11 2V5l3 2"/><ellipse cx="17" cy="18" rx="3" ry="2.5"/></svg>Songs</button>
+<button id="add"><svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5"/></svg>Import</button><input id="files" type="file" accept=".mid,.midi,.kar,.txt,.csv,.musicxml,.xml,.mxl" multiple hidden></header>
+<div class="tools"><div id="modeSwitch" class="group"><button id="demoMode" aria-pressed="true">Demo</button><button id="playMode" aria-pressed="false">Play</button></div><strong id="piece"></strong><span id="tempo"></span><button id="storage17" title="Library storage and backups">Opening library…</button><div class="sp"></div>
+<div class="group" id="parts" aria-label="Practice hand"><button data-part="-1" aria-pressed="true">Both hands</button><button data-part="0" aria-pressed="false">Left only</button><button data-part="1" aria-pressed="false">Right only</button></div>
+<div class="transport"><button class="ghost" id="prevBar" aria-label="Previous measure" title="Previous measure"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span id="measure"></span><button class="ghost" id="nextBar" aria-label="Next measure" title="Next measure"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div></div>
+<div id="studioLive">
+ <div id="playCard">
+  <div class="row"><small id="lessonCount">Practice</small><span class="sp"></span><button id="backStep">Previous</button><button id="nextStep">Next</button></div>
+  <strong id="challenge"></strong><div id="prompt"></div>
+ </div>
+ <div id="tableControls">
+  <div class="row"><button id="webcam">Start camera</button><select aria-label="External camera" id="device"><option value="">Default camera</option></select><label>View <select id="orientation" aria-label="Camera orientation" title="Adjust the camera image until your wrists are at the bottom and your left hand is on the left"><option value="front">Front camera (180°)</option><option value="horizontal">Flip left–right</option><option value="vertical">Flip top–bottom</option><option value="normal">Original</option></select></label><label><input id="air" type="checkbox" checked>Table taps</label></div>
+  <div class="row" id="adjust"><button title="Optional • tune the tap response for your camera angle" id="calibrate">Calibrate</button>
+    <select id="rangeKeys" aria-label="Keyboard range"><option value="8">1 octave</option><option value="15" selected>2 octaves</option><option value="22">3 octaves</option></select>
+    <label>Position <input type="range" min="0" max="100" value="36" id="keyY"></label>
+    <label>Height <input type="range" min="22" max="88" value="58" id="keyH"></label>
+    <label>Sensitivity <input type="range" min="1" max="9" value="5" id="sensitivity"></label>
+  </div>
+  <div class="row"><span id="camNote">Aim a camera down at your table from slightly behind your hands.</span><button id="soundTest" title="Play middle C through the piano audio output">Test sound</button><span id="stats"></span></div>
+ </div>
+</div>
+<div id="playStrip">
+ <div class="group"><button id="guideMode" aria-pressed="true">Follow song</button><button id="freeMode" aria-pressed="false">Free play</button></div>
+ <button id="midiIn">Connect MIDI</button>
+ <div class="group"><button id="octDown" aria-label="Octave down">−</button><button id="octLabel" title="Z and X change octave" disabled>C4</button><button id="octUp" aria-label="Octave up">+</button></div>
+ <span id="hint">A W S E D F T G Y H U J K  •  Z / X octave</span>
+</div>
+<section><div id="paper"></div><aside><small>Pedals</small>
+<svg viewBox="0 0 200 116"><defs><linearGradient id="gold"><stop stop-color="#805325"/><stop offset=".18" stop-color="#deb46c"/><stop offset=".4" stop-color="#fff1b1"/><stop offset=".75" stop-color="#c99445"/><stop offset="1" stop-color="#906029"/></linearGradient><linearGradient id="wood" x2="0" y2="1"><stop stop-color="#464955"/><stop offset="1" stop-color="#141621"/></linearGradient></defs>
+<rect x="14" y="12" width="172" height="42" rx="8" fill="url(#wood)"/><path d="M19 18H181" stroke="#82818a"/><g id="pedals"></g></svg><div id="pedtext">Released</div></aside></section>
+<nav><button id="restart" class="ghost" title="Restart (Home)" aria-label="Restart"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 8 12l11 7z"/></svg></button><button id="play" aria-label="Play demo" title="Play / pause (Space)"></button><button id="repeat" aria-label="Repeat song" title="Repeat song" aria-pressed="false">↻ Repeat</button><span id="time">0:00</span><input id="seek" type="range" min="0" max="1" step=".001" value="0" aria-label="Song position"><span id="duration"></span><div class="divider"></div><span class="caps">Speed</span><div class="group" id="quick"><button data-rate=".5">0.5×</button><button data-rate=".75">0.75×</button><button data-rate="1">1×</button><button data-rate="1.25">1.25×</button><button data-rate="1.5">1.5×</button></div><input id="speed" type="range" min=".5" max="2" step=".05" value="1" aria-label="Playback speed"><button class="ghost" title="Reset speed" id="rate">1.00×</button></nav>
+<div class="legend"><span><i></i>Left hand</span><span><i class="rh"></i>Right hand</span><div class="sp"></div><span class="nowLabel">Playing</span><span id="now"></span><span class="nextLabel">Next</span><span id="upcoming"></span><div class="sp"></div><button id="setupHands">Hand setup</button><label><input id="hands" type="checkbox" checked>Hands</label><label><input id="digits" type="checkbox" checked>Finger numbers</label><label><input id="full" type="checkbox">88 keys</label></div><div id="stage"><video id="feed" autoplay playsinline muted></video><canvas id="piano"></canvas><canvas id="tracking"></canvas></div></main>
+<dialog id="library"><div class="row"><strong class="sp">Songs</strong><button id="close">Close</button></div><div id="storePanel"><div id="details17" role="status">Opening your library…</div>
+<div class="row"><button id="backup17" disabled>Back up library</button><button id="restore17">Restore backup</button><button id="retry17" hidden>Retry saving</button><input id="archive17" type="file" accept=".json" hidden></div>
+<p id="storeHelp">For automatic copies on your computer, use Start.py. Browser libraries depend on the browser profile and launch method. Restore merges a backup with your current library.</p></div>
+<p>Import or drop MIDI, KAR, TXT, CSV, MusicXML or MXL files. Try a TXT line like C4 E4 G4 C5:2 or C4+E4+G4:2.</p><div id="list"></div></dialog><div id="msg" hidden></div>
+
+<dialog id="scan" aria-labelledby="scanHeading">
+<div class="row"><h2 class="sp" id="scanHeading">Hand setup</h2><button id="dismiss">Close</button></div>
+<p>Choose a side. Hold your open hand flat with fingers slightly apart and the wrist visible. Scanning runs on this device. Photos are never saved.</p>
+<div class="row"><select id="side" aria-label="Hand to customize"><option value="0">Left hand</option><option value="1">Right hand</option></select><button class="primary" id="camera">Use camera</button><button id="photoPick">Upload photo</button><input id="photo" type="file" accept="image/*" hidden></div>
+<video id="preview" muted playsinline autoplay hidden></video><canvas id="snap" hidden></canvas>
+<div class="row"><button id="capture" class="primary" hidden>Capture &amp; scan</button><button id="stopCam" hidden>Stop camera</button></div>
+<p role="status" id="scanStatus"></p>
+<canvas id="compare" width="900" height="256"></canvas><label>Hand size <input id="sizeHand" type="range" min="90" max="110" value="100"><output id="sizeOut"></output></label>
+<p>Compare the saved shape with your new scan. Adjust overall size, then apply. A photo alone cannot measure absolute size.</p>
+<div class="row"><button class="primary" id="applyHand">Apply hand</button><button id="resetHand">Reset side</button><button id="profileSave">Save profile</button></div>
+<details><summary>Import a hand profile or 3D model</summary><p>Load a saved JSON profile or a rigged GLB made from the selected side’s template. Keep its bone names, scale and skin weights. Custom meshes last for this session. WebGL 2 is required.</p>
+<div class="row"><button id="template">Download GLB template</button><button id="modelPick">Load GLB or JSON</button><input id="modelFile" type="file" accept=".glb,.json" hidden></div></details>
+</dialog>

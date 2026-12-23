@@ -1,0 +1,7 @@
+BPM 88
+beat,note,duration,hand
+0,C4+E4+G4+C5+E5+G5,1.5,RH
+2,C3+E3+G3+C4+E4+G4,1.5,LH
+4,C4+D4+E4+F4+G4,1.75,RH
+5,B3,0.75,RH
+6,C3+D3+E3+F3+G3+C4+D4+E4+F4+G4,2,RH

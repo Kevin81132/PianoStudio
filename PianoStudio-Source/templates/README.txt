@@ -1,0 +1,181 @@
+PIANO STUDIO 20
+
+SAVE YOUR MUSIC ON THIS COMPUTER
+Extract the ZIP. Run Start.py with Python 3 in VS Code. On macOS you can
+also double-click Start Piano Studio.command if your Mac allows it.
+Keep that terminal open. The app opens at http://127.0.0.1:8128/
+Use this launcher each time, including after updating the app.
+
+Open Songs and check for Saved on computer. Imports are copied into a
+local database, separate from the downloaded app and the original files.
+The launcher prints its location. On macOS it is stored at
+~/Library/Application Support/Piano Studio/Songs.sqlite3
+On Windows it is under %LOCALAPPDATA%\Piano Studio and on Linux under
+$XDG_DATA_HOME/Piano Studio or ~/.local/share/Piano Studio.
+Music stays on this device. No account or internet is needed.
+
+BACKUP AND RECOVERY
+Choose Songs > Back up library to download a JSON file with all imported
+songs and names. Keep a copy somewhere safe. Songs > Restore backup merges
+it into the current library and skips identical copies with the same name.
+Backups contain music and song names only. Presets are already included.
+
+Earlier Start.py users should open the launcher with their original browser
+profile. Existing songs at the same local address are migrated automatically.
+If you previously opened the HTML directly, open the new HTML directly in
+that same browser and profile. If necessary, first back up the old HTML and
+put the new HTML at its exact old filename and location. If your songs
+appear, export a backup there and restore it in the launcher.
+Direct HTML use stores songs in browser data only. Private browsing,
+clearing site data, or switching profiles or file locations can hide or erase
+that library. If it was erased, use an existing backup or original files.
+If a save fails, keep the page open, back up your library and retry saving.
+
+HUMANIZE
+Click Humanize On or Off next to the sound modes. Your browser remembers the setting when local storage is available. It starts on by default. Switch off to hear the previous even
+dynamics and original timing. Humanize softens attacks, varies the level of
+each strike and gently shades inner chord notes. It pulls attacks 27% toward
+the nearest sixteenth note (up to 7 ms), adds small timing and duration changes
+and rolls chords by up to 4.5 ms. Dense chords and fast runs keep tighter timing.
+The same song plays consistently each time. Imported music files are unchanged.
+
+SOUND AND CHORDS
+Real Piano is on by default. It uses recorded piano samples with register-dependent
+release, natural high-string decay, and a quiet stereo room response.
+MIDI uses the same recordings with a shorter release. Both follow pedal events.
+Simplify chords reduces each hand to at most three simultaneous physical keys
+within an octave. It prioritizes the bass and melody and can shorten held notes.
+It affects the score, keyboard, hands, and sound. Turn it off to restore all notes.
+Fast jumps may still be challenging. The original file stays intact.
+
+PLAYBACK
+Choose a demo and press Play or Space. Home restarts. Drag the timeline to seek.
+Adjust speed from 0.50× to 2.00×. Click the multiplier to reset.
+Blue keys are assigned to the left hand and teal to the right.
+Finger 1 is the thumb and 5 is the little finger. The number lights on contact.
+Choose Both hands, Left only or Right only to control playback and animation.
+Use the arrows beside the measure count to jump between measures.
+Finger numbers controls the fingertip labels and single-note score markings.
+Choose 88 keys to view the entire keyboard.
+The embedded 3D models use WebGL 2. If WebGL 2 is unavailable the player
+shows a lightweight illustration. Enable hardware acceleration for 3D hands.
+The player solves finger positions locally, using the key colors as targets.
+
+IMPORT
+Drop songs on the player or use Import. Open Songs to select, rename, remove
+or back up songs. Wait for save confirmation before closing the app.
+
+HOW TO READ THE DISPLAY
+The top right shows soft, sostenuto and sustain pedals, from left to right.
+A green dot means down. MIDI controllers 67, 66 and 64 drive the display.
+Files without these messages leave the pedals up. Demos include suggested pedaling.
+
+Hand motion and fingering are generated estimates. For very wide chords or
+more notes than fingers, the keys can show more notes than the hands can reach.
+The grand staff is an automatic transcription rounded to sixteenth notes.
+It uses sharps and simplified voices. Tuplets, independent rhythms, spelling
+and hand divisions can differ from a printed score. Playback follows MIDI timing.
+Type 0 and 1 beat-based MIDI are supported. Non-percussion tracks are combined
+as piano within A0–C8. Humanize uses recorded MIDI velocity.
+Play mode checks pitch groups. It does not grade rhythm or physical fingering.
+
+
+DEMO AND PLAY
+Demo plays your selected song. Use Repeat beside the play button to loop it.
+Switch to Play to pause the demo. Follow song waits for every pitch in each
+step. Blue and teal are suggested notes, gold shows your own presses. Play
+chords together or note by note. Select Free play to play without guide hands.
+Click or touch the keyboard, or use A W S E D F T G Y H U J K for a chromatic
+octave. Z and X shift octaves. Choose 88 keys for the entire range.
+Connect MIDI in Chrome to play from a USB MIDI instrument. Allow access when
+prompted. Browser MIDI support varies. MIDI output to the instrument is off.
+
+TABLETOP PIANO
+1. Open Play and select Free play or Follow song. Start camera and allow
+   video. Use the camera menu for an external webcam. Chrome is recommended.
+2. Place the camera high above the table, tilted slightly from behind your
+   wrists so it can see fingertips lifting. Keep both hands fully in frame.
+   Use even lighting and a plain table. The View menu defaults to Front
+   camera (180 degrees) for the default camera facing you. Choose Original
+   for an overhead camera, or flip only left-right or top-bottom as needed.
+   Your wrists should be at the bottom and your left hand on the left.
+   The browser remembers the view for each camera. Recalibrate if you
+   physically reposition the camera.
+3. Choose 1, 2 or 3 octaves. Set Position and Height so your resting fingers
+   sit inside the keys. Use Z and X to shift the register.
+4. Click Test sound to hear middle C. If silent, check the browser tab,
+   audio output and volume. Enable Table taps. The camera status tells you
+   if hands are missing or outside the keys. Let your hand settle for a moment. Lift one fingertip until its dot
+   turns mint, then tap down promptly. Gold indicates a detected press.
+   Sliding or repositioning the hand pauses detection until it settles.
+   Camera mode rejects four or five fingers moving together on one hand
+   because that motion resembles a whole-hand shift. For larger chords
+   use MIDI or touch input.
+5. Turn up Sensitivity for smaller taps, or down for unwanted notes. For
+   tricky camera angles, use Calibrate. Rest fingertips on the table for
+   two seconds. When prompted, raise fingertips about 2 cm with wrists
+   stationary for two seconds. Include both hands if using both. Auto
+   detection remains active for fingers without a calibration.
+6. Turn off Table taps for video only. Use Hands to hide the guide while
+   following a song.
+
+The camera estimates motion, not physical pressure. Occlusion, fast repeats
+and low frame rates can produce misses. The display reports tracking updates
+and model processing time, not total sound latency. Use wired headphones or
+speakers because Bluetooth can add delay. MIDI is best for physical pianos.
+All processing is local. No recording or microphone is used. Stop camera,
+switch to Demo or hide this tab to stop the camera. Use Start.py if the browser
+blocks camera or MIDI permissions for a file opened directly.
+
+HAND SETUP
+Open Hand setup in the strip above the keyboard. Choose the correct side.
+Use camera and allow access, or upload a clear photo of one outstretched hand.
+Capture stops the camera. Compare the saved and new 3D fits, set size and
+choose Apply hand. Repeat for the other side. The image is processed locally.
+Only numeric proportions are saved in this browser when storage is available.
+Use Save profile for a JSON backup. A single image cannot measure absolute size.
+If the camera is blocked, run Start.py and allow camera access on localhost.
+To change the mesh, download the corresponding left or right GLB template
+from Hand setup. Edit the mesh with the existing armature in Blender. Retain
+bone names, skin weights, metre scale and fingertip locations. Export as an
+untextured GLB, then load it on the matching side. Meshes last for this session.
+Arbitrary scans without this rig cannot animate. Reset side restores defaults.
+
+SONG FORMATS
+MIDI and MIDI-based KAR, plain TXT, CSV, partwise MusicXML (.xml or .musicxml)
+and compressed MusicXML (.mxl). Lyrics are ignored. MusicXML plays written
+measures once. Repeats, ornaments and detailed expression are not expanded.
+For crossings, name MIDI tracks LH and RH or Left and Right. Two distinct
+registers on separate MIDI tracks are also used to infer hands. With a single
+unmarked part, fingering and hand assignments are estimates.
+
+Try importing Crossing.txt from this folder. Alternatively save these lines in
+a text file. One beat per note by default, + for a chord, : for duration, R for rest.
+
+BPM 100
+C4 E4 G4 C5:2 R:0.5
+C4+E4+G4:2
+
+For timed charts, use zero-based beats or change the first column heading to
+seconds. The final hand column is optional. Note names or MIDI numbers work.
+
+beat,note,duration,hand
+0,C3,1,LH
+0,G4,1,RH
+1,C5,1,LH
+1,C4,1,RH
+
+FAST JUMPS
+Hands now prepare for wide leaps and closely rolled chords automatically.
+There is no need to change your files or increase the song speed. Key lights
+follow the notes even when the inferred fingering cannot reach every key.
+
+AUTOMATIC HAND SHARING
+Import Helping-hands.txt to try two six-note chords, an extra note while five
+keys are held and a ten-note chord. When a hand runs out of fingers or a chord
+is too wide, the other hand can take reachable notes. The planner considers
+held keys, previous positions and upcoming jumps. Notes ringing only because
+of the pedal leave the fingers free. The display, staff split and left/right
+practice modes follow the new assignments. The source file stays unchanged.
+If neither hand can help, all notes still sound in Both hands mode with
+Simplify chords off. Turn Simplify chords on to reduce difficult passages.
