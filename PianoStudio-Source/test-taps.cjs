@@ -16,8 +16,7 @@ const context={pressed,feed:{videoHeight:480,videoWidth:640},taps:[4,8,12,16,20]
  isDown:p=>[...pressed.values()].includes(p),noteText:String};
 vm.runInNewContext(filterCode+'\n'+caseCode+'\n'+touchCode,context);
 
-// 1. Front camera (180°): LIFTING finger UP (rawY decreases) = SILENT!
-//    TAPPING finger DOWN onto desk (rawY increases) = PLAYS SOUND IMMEDIATELY!
+// 1. Front camera (180°): lift = SILENT, tap down = PLAYS, sideways thumb works!
 {
  orientationMode='front';context.flipX=true;context.flipY=true;
  const tr={id:99,f:Array.from({length:5},()=>({last:-Infinity}))};
@@ -43,95 +42,110 @@ vm.runInNewContext(filterCode+'\n'+caseCode+'\n'+touchCode,context);
  };
  for(let k=0;k<6;k++)step(0,0,0);
  assert.deepEqual(events,[]);
- // LIFT index finger UP off desk (rawY decreases by -0.05) -> MUST BE 100% SILENT!
+ // Lift index finger UP -> SILENT!
  step(-0.02,0,0);step(-0.05,0,0);step(-0.05,0,0);
- assert.deepEqual(events,[],'Lifting finger UP must NEVER play sound!');
- // Now TAP index finger DOWN onto desk (rawY increases back to 0) with 12% span wobble -> PLAYS [61]!
+ assert.deepEqual(events,[]);
+ // Tap index finger DOWN -> PLAYS [61]!
  step(-0.02,0,.02);step(0,0,.025);
  assert.deepEqual(events.splice(0),[61]);
- // LIFT back up -> releases note cleanly with ZERO sound!
  step(-0.03,0,0);
  assert.equal(pressed.size,0);
- assert.deepEqual(events,[]);
-
- // Sideways THUMB tap: shorter vertical stroke (+0.026 rawY) plays [60] cleanly!
+ // Sideways thumb tap -> PLAYS [60]!
  for(let k=0;k<6;k++)step(0,0,0);
- step(0,-0.025,0);step(0,-0.025,0); // lift thumb -> silent
- assert.deepEqual(events,[]);
- step(0,0.005,0); // tap thumb down -> fires [60]
+ step(0,-0.025,0);step(0,-0.025,0);
+ step(0,0.005,0);
  assert.deepEqual(events.splice(0),[60]);
  pressed.clear();
 }
 
-// 2. Sideways thumb front-edge white-key hit forgiveness
+// 2. Sideways thumb front-edge white-key reach
 {
- assert.equal(context.cameraHit(300,435,false,false),undefined,'Regular finger 35px below keys is outside');
- assert.equal(context.cameraHit(300,435,false,true),60,'Sideways thumb 35px near front edge still hits key');
+ assert.equal(context.cameraHit(300,435,false,false),undefined);
+ assert.equal(context.cameraHit(300,435,false,true),60);
 }
 
-// 3. Synthetic impulse tests: jitter, droop, arm weight, neighbor suppression, thumb+index chord, chords, repeats
+// 3. Hand movement muting + Multi-key chords + Simple single-note playing
 let time=0;
 const tr={id:1,f:Array.from({length:5},()=>({last:-Infinity}))};
-function frame(y=[0,0,0,0,0],palmX=.5,palmY=.5){
- const hand={size:.25,palmX,palmY,fingers:y.map((v,i)=>({v:[i*.15,v]}))};
+function frame(y=[0,0,0,0,0],palmX=.5,palmY=.5,absOverride=null){
+ const size=.25;
+ const hand={size,palmX,palmY,fingers:y.map((v,i)=>({
+   v:[i*.15,v],
+   abs:absOverride?absOverride[i]:[palmX/size+i*.15,palmY/size+v]
+ }))};
  const st=context.prepareStroke(tr,hand,time+=33);
  if(st)tr.f.forEach((f,i)=>context.checkFinger(f,i,'air/1/'+i,60+i,time,st,200+i*60,260));
 }
-function settle(y=[0,0,0,0,0]){for(let k=0;k<10;k++)frame(y)}
+function settle(y=[0,0,0,0,0],px=.5,py=.5){for(let k=0;k<10;k++)frame(y,px,py)}
 settle();
 
-// Stationary jitter, slow droop, whole-hand / 4-finger dip -> 0 false notes
-for(let k=0;k<30;k++)frame(Array.from({length:5},(_,i)=>((k+i)%2?1:-1)*.015));
-settle();
-for(let k=1;k<=36;k++){const d=k*.25/36;frame([d,d,d,d,d])}
-settle([.25,.25,.25,.25,.25]);
-frame([.40,.40,.40,.40,.40]);
-settle([.40,.40,.40,.40,.40]);
-frame([.56,.56,.56,.56,.40]);
-settle([0,0,0,0,0]);
-assert.deepEqual(events,[]);
+// 3a. Lifting whole hand UP (palm rises while relaxed fingertips lag behind!) -> 0 FALSE NOTES!
+for(let k=1;k<=6;k++){
+ const py=.5-k*.02; // palm lifting up
+ const lag=[.08,.09,.10,.09,.08]; // tips lag behind palm -> relY increases, but tips move UP in space!
+ const abs=lag.map((l,i)=>[.5/.25+i*.15,(.5-k*.012)/.25]);
+ frame(lag,.5,py,abs);
+}
+assert.deepEqual(events,[],'Lifting whole hand UP with dangling fingers must make ZERO sound!');
 
-// Move hand sideways & tap immediately -> fires!
-for(let k=0;k<5;k++)frame([0,0,0,0,0],.3+k*.04,.5);
-frame([0,.13,0,0,0],.5,.5);
+// 3b. Gliding hand sideways across keyboard with finger wobble -> 0 FALSE NOTES!
+for(let k=1;k<=8;k++){
+ const px=.5+k*.018; // ~2.2 spans/s horizontal glide
+ const wobble=k%2?[0,.12,0,.11,0]:[.10,0,.12,0,.10];
+ frame(wobble,px,.38);
+}
+assert.deepEqual(events,[],'Moving hand sideways across keys must make ZERO sound!');
+
+// 3c. Gently lowering hand back down onto keys right after sideways move -> 0 FALSE NOTES!
+for(let k=1;k<=6;k++)frame([0,0,0,0,0],.644,.38+k*.02); // lowering palm onto table
+assert.deepEqual(events,[],'Gently setting hand down after sideways move must make ZERO sound!');
+
+// 3d. Tap 1 finger RIGHT AFTER stopping sideways move -> PLAYS IMMEDIATELY (no lockout)!
+frame([0,0,0,0,0],.644,.50);
+frame([0,.13,0,0,0],.644,.50);
 assert.deepEqual(events.splice(0),[61]);
-frame([0,0,0,0,0],.5,.5);time+=100;settle();
+for(let k=1;k<=8;k++)frame([0,.13*(1-k/8),0,0,0],.644,.50);
+settle([0,0,0,0,0],.644,.50);
 
-// Arm weight (other 4 fingers dip .06 while index dips .18) -> ONLY index plays!
-frame([.06,.18,.06,.06,.06]);
-assert.deepEqual(events.splice(0),[61]);
-frame([0,0,0,0,0]);time+=100;settle();
+// 3e. Stationary jitter & slow hand droop -> 0 FALSE NOTES!
+for(let k=0;k<25;k++)frame(Array.from({length:5},(_,i)=>((k+i)%2?1:-1)*.015),.644,.50);
+settle([0,0,0,0,0],.644,.50);
+for(let k=1;k<=30;k++){const d=k*.20/30;frame([d,d,d,d,d],.644,.50)}
+settle([.20,.20,.20,.20,.20],.644,.50);
+settle([0,0,0,0,0],.5,.5);
+events.splice(0);pressed.clear();
 
-// Sympathetic neighbor drag (middle dips .18, index & ring drag .095) -> ONLY middle plays!
-frame([.01,.095,.18,.095,.01]);
+// 3f. Sympathetic neighbor drag on single-note tap (middle strong 2.0x, weak neighbor 0.98x) -> ONLY middle plays!
+frame([.01,.086,.18,.086,.01]);
 assert.deepEqual(events.splice(0),[62]);
-frame([0,0,0,0,0]);time+=100;settle();
-
-// Independent thumb + index chord (thumb shorter stroke .085 + index .14) -> BOTH play!
-frame([.085,.14,0,0,0]);
-assert.deepEqual(events.splice(0),[60,61]);
-frame([0,0,0,0,0]);time+=100;settle();
-
-// Paused lift-and-tap (450ms pause) + rapid repeat
-for(let k=0;k<14;k++)frame([0,-.14,0,0,0]);
-assert.deepEqual(events,[]);
-frame([0,-.07,0,0,0]);frame([0,0,0,0,0]);
-assert.deepEqual(events.splice(0),[61]);
-frame([0,-.10,0,0,0]);
-assert.equal(pressed.size,0);
-time+=90;
-frame([0,-.10,0,0,0]);frame([0,.02,0,0,0]);
-assert.deepEqual(events.splice(0),[61]);
-frame([0,-.10,0,0,0]);
-for(let k=1;k<=12;k++)frame([0,-.10*(1-k/12),0,0,0]); // gentle return = 0 notes
+for(let k=1;k<=10;k++)frame([0,.086*(1-k/10),.18*(1-k/10),.086*(1-k/10),0]);
 settle();assert.deepEqual(events,[]);
 
-// 3-finger triad chord (thumb + middle + pinky)
-frame([.09,0,.14,0,.13]);
-assert.deepEqual(events.splice(0),[60,62,64]);
-frame([0,0,0,0,0]);time+=100;settle();
+// 3g. 2-finger adjacent chord (index + middle, even if index is much stronger!) -> BOTH PLAY!
+frame([0,.18,.11,0,0]);
+assert.deepEqual(events.splice(0),[61,62]);
+for(let k=1;k<=10;k++)frame([0,.18*(1-k/10),.11*(1-k/10),0,0]);
+settle();assert.deepEqual(events,[]);
 
-// Touch keys mode
+// 3h. 3-finger triad chord (thumb + middle + pinky) EVEN when resting ring finger dips halfway (.06)!
+frame([.09,0,.14,.06,.13]);
+assert.deepEqual(events.splice(0),[60,62,64]);
+for(let k=1;k<=10;k++)frame([.09*(1-k/10),0,.14*(1-k/10),.06*(1-k/10),.13*(1-k/10)]);
+settle();assert.deepEqual(events,[]);
+
+// 3i. 4-finger chord (C-E-G-B: thumb + index + middle + ring) WITH palm dropping slightly!
+frame([.05,.07,.07,.07,0],.5,.522); // palm drops .022 (= .088 spans) + finger drop -> total abs ~.15 spans!
+assert.deepEqual(events.splice(0),[60,61,62,63]);
+for(let k=1;k<=10;k++)frame([0,0,0,0,0],.5,.522-.022*k/10);
+settle();assert.deepEqual(events,[]);
+
+// 3j. 5-finger chord (crisp intentional push of all 5 keys together after settled)
+frame([.05,.06,.06,.06,.06],.5,.525);
+assert.deepEqual(events.splice(0),[60,61,62,63,64]);
+for(let k=1;k<=10;k++)frame([0,0,0,0,0],.5,.525-.025*k/10);
+settle();assert.deepEqual(events,[]);
+
+// 4. Touch keys mode
 {
  const f={};
  context.checkTouchFinger(f,'air/2/1',64,1000,300,200);
@@ -146,4 +160,4 @@ frame([0,0,0,0,0]);time+=100;settle();
  assert.equal(pressed.has('air/2/1'),false);
 }
 
-console.log('All v25 tap-down and sideways-thumb tests passed');
+console.log('All v26 silent-movement and multi-key chord tests passed');

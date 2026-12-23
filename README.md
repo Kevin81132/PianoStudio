@@ -2,13 +2,14 @@
 
 Play music, visualize realistic 3D hand movements, and play directly on your table or in the air using your webcam.
 
-**Current version: `v25`**
+**Current version: `v26`**
 
 ## Versions
 
 | Version | Tag | Highlights |
 | --- | --- | --- |
-| **v25** *(Current)* | `v25` | Fixed `Front camera (180°)` tap-down vs lift gravity direction so sound plays strictly on physical **downward tap** (and releases on lift, never playing on lift); tuned **sideways thumb** geometry (outer-side contact pad, 72% stroke scale, front-edge white-key forgiveness, and thumb independence for chords); 300 ms lift-to-tap window + mint lift-ready indicator. |
+| **v26** *(Current)* | `v26` | **Silent hand movement & reliable multi-key chords**: lifting your hand and moving sideways across the keyboard is completely silent (instant palm-lift & sideways-glide guard + physical downward fingertip check, zero post-stop lockout); rebuilt chord detection to play **2-, 3-, 4-, and 5-key chords** cleanly without suppressing chord fingers. |
+| **v25** | `v25` | Fixed `Front camera (180°)` tap-down vs lift gravity direction so sound plays strictly on physical **downward tap** (and releases on lift); tuned **sideways thumb** geometry (outer-side contact pad, 72% stroke scale, front-edge white-key reach, thumb chord independence). |
 | **v24** | `v24` | Pure **fingertip impulse detector**: removed noisy 3D `worldLandmarks` and occluded PIP/DIP whole-finger curl ratios—tracks only each fingertip's downward travel + velocity relative to the rigid palm anchor with 4th-finger floor subtraction & winner-take-all neighbor isolation. |
 | **v23** | `v23` | Direct zero-copy GPU MediaPipe tracking straight from `<video>`, fixed inverted vertical tap axis in `Front camera (180°)` view, smoothed palm-span normalization, winner-take-all finger isolation, and improved **Touch keys** mode. |
 | **v22** | `v22` | Overhauled camera hand tracking stability: GPU-first MediaPipe delegate, removed noisy optical-flow block matching, added One-Euro landmark smoothing, 3D metric MCP/PIP joint-bend detection (`worldLandmarks`), subtle finger-skeleton overlay, and selectable **Tap / Curl** vs **Touch keys** modes. |

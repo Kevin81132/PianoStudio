@@ -1,4 +1,12 @@
-PIANO STUDIO 25 (v25)
+PIANO STUDIO 26 (v26)
+
+WHAT'S NEW IN v26
+- Silent hand movement: lifting your hand and gliding sideways to another
+  octave never triggers stray notes, and you can tap immediately once
+  your hand stops.
+- Much better multi-key chords: 2-, 3-, 4-, and 5-key chords play cleanly
+  together even when the palm dips slightly with the chord or when
+  adjacent fingers play side-by-side keys.
 
 WHAT'S NEW IN v25
 - Fixed Front camera (180°) tap direction: sound now plays strictly when

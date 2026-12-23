@@ -1840,13 +1840,14 @@ function describeHand(points,sideLabel='',tr=null){
      const padRY=padY*aspect*gravSign;
      const relX=(padX-palmX)/size;
      const relY=((padRY-palmY)*.65+(padRY-rxy[2][1])*.35)/size;
-     return {x:videoX(padX),y:videoY(padY),v:[relX,relY]};
+     return {x:videoX(padX),y:videoY(padY),v:[relX,relY],abs:[padX/size,padRY/size]};
    }
    const tip=rxy[f];
    return {
      x:videoX(points[f].x),
      y:videoY(points[f].y),
-     v:[(tip[0]-palmX)/size,(tip[1]-palmY)/size]
+     v:[(tip[0]-palmX)/size,(tip[1]-palmY)/size],
+     abs:[tip[0]/size,tip[1]/size]
    };
  });
  const sx5=flipX?1-points[5].x:points[5].x,sx17=flipX?1-points[17].x:points[17].x;
@@ -1944,14 +1945,15 @@ function tapFeedback(hands,now){
  const calibrated=hands.every(h=>fitted[h.side]);
  tapStatus((calibrated?'Calibrated':'Fingertip tap')+' • Hover over keys and tap a fingertip down.');
 }
-// Pure fingertip impulse tap detector (v25):
-// Measures each fingertip's physical DOWNWARD tap (+rawY in camera gravity) relative
-// to the rigid palm center. Plays ONLY on downward strike, NEVER on lift.
-// Thumb uses its sideways contact pad, shorter stroke scale (0.72), and independent
-// isolation so thumb chords and melodies play effortlessly.
+// Pure fingertip impulse tap detector (v26):
+// - Physical downward motion (+rawY) ONLY: lifting the hand or moving sideways
+//   is completely silent and releases held notes cleanly without post-stop lockout.
+// - Full 2-, 3-, 4-, and 5-finger chord support: removes 4th-finger floor wipeout
+//   and preserves intentional multi-finger pushes while still filtering weak
+//   sympathetic neighbor drag on single-note playing.
 const tipScale=[.72,1,1,.95,.90];
 function resetStroke(tr,now){
- tr.previousAt=now;
+ tr.previousAt=now;tr.palmHist=[];tr.movedAt=now;
  tr.f.forEach((f,i)=>{
    releaseNote('air/'+tr.id+'/'+i);
    Object.assign(f,{
@@ -1965,7 +1967,7 @@ function prepareStroke(tr,hand,now,profile=null){
  const gap=now-(tr.previousAt??-Infinity);
  const palmJump=tr.prevPalm?Math.hypot(hand.palmX-tr.prevPalm[0],hand.palmY-tr.prevPalm[1])/hand.size:Infinity;
  tr.prevPalm=[hand.palmX,hand.palmY];tr.previousAt=now;
- // Only hard-reset on tracking drop (>320ms) or instant teleport (>0.35 palm spans in 1 frame).
+ // Hard-reset only on tracking drop (>320ms) or instant teleport (>0.35 palm spans in 1 frame).
  if(gap>320||palmJump>.35){resetStroke(tr,now);return null}
 
  const s=+$('sensitivity').value;
@@ -1978,54 +1980,107 @@ function prepareStroke(tr,hand,now,profile=null){
    const fit=profile?.[i];
    return fit?dot(v,fit.d)/Math.sqrt(fit.len):v[1];
  });
+ const absX=hand.fingers.map((f,i)=>f.abs?f.abs[0]:(hand.palmX/hand.size+f.v[0]));
+ const absY=hand.fingers.map((f,i)=>f.abs?f.abs[1]:(hand.palmY/hand.size+pos[i]));
 
- // Update each fingertip's 300ms rolling history and compute raw downward travel & speed.
- const rawTravel=[],rawVel=[];
+ // Track palm velocity over a crisp ~30-75ms stride (zero sluggish post-stop lockout).
+ if(!tr.palmHist)tr.palmHist=[];
+ tr.palmHist.push({t:now,x:hand.palmX,y:hand.palmY});
+ while(tr.palmHist.length>1&&now-tr.palmHist[0].t>90)tr.palmHist.shift();
+ let pRef=tr.palmHist[0];
+ for(let j=tr.palmHist.length-2;j>=0;j--){
+   pRef=tr.palmHist[j];
+   if(now-pRef.t>=28)break;
+ }
+ const dtP=(now-pRef.t)/1000;
+ const palmSpeedX=dtP>=.012?Math.abs(hand.palmX-pRef.x)/hand.size/dtP:0;
+ const palmVelY=dtP>=.012?(hand.palmY-pRef.y)/hand.size/dtP:0;
+
+ // Lifting the hand UP or gliding sideways across the keyboard must NEVER trigger notes.
+ const movingSideways=palmSpeedX>.75;
+ const liftingHand=palmVelY<-.45;
+ if(movingSideways||liftingHand){
+   tr.movedAt=now;
+   tr.f.forEach((f,i)=>{
+     if(f.lock){releaseNote('air/'+tr.id+'/'+i);f.lock=false;f.rearmAfter=now+85}
+     f.charge=0;f.lifting=liftingHand;f.aimKey=undefined;
+     f.hist=[{t:now,p:pos[i],ax:absX[i],ay:absY[i]}];
+   });
+   return null;
+ }
+
+ // Update each fingertip's 300ms rolling history for both relative AND physical downward motion.
+ const rawRelTravel=[],rawRelVel=[],absTravel=[],absVel=[],sideSpeed=[];
  for(let i=0;i<5;i++){
    const f=tr.f[i];
    if(!f.hist)f.hist=[];
-   f.hist.push({t:now,p:pos[i]});
+   f.hist.push({t:now,p:pos[i],ax:absX[i],ay:absY[i]});
    while(f.hist.length>1&&now-f.hist[0].t>300)f.hist.shift();
-   let minP=pos[i];
-   for(const h of f.hist)if(h.p<minP)minP=h.p;
-   rawTravel.push(pos[i]-minP);
-   // Measure fingertip speed over a ~30-70ms stride for clean velocity at both 30 & 60 FPS.
+   let minP=pos[i],minAY=absY[i];
+   for(const h of f.hist){
+     if(h.p<minP)minP=h.p;
+     if(h.ay<minAY)minAY=h.ay;
+   }
+   rawRelTravel.push(pos[i]-minP);
+   absTravel.push(absY[i]-minAY);
    let ref=f.hist[0];
    for(let j=f.hist.length-2;j>=0;j--){
      ref=f.hist[j];
      if(now-ref.t>=28)break;
    }
    const dtSec=(now-ref.t)/1000;
-   rawVel.push(dtSec>=.012?(pos[i]-ref.p)/dtSec:0);
+   rawRelVel.push(dtSec>=.012?(pos[i]-ref.p)/dtSec:0);
+   absVel.push(dtSec>=.012?(absY[i]-ref.ay)/dtSec:0);
+   sideSpeed.push(dtSec>=.012?Math.abs(absX[i]-ref.ax)/dtSec:0);
  }
 
- // Subtract 4th-highest finger (guaranteed non-playing for 1-, 2-, and 3-finger chords).
- // Cancels whole-hand tilt, zooming, and natural arm-weight dips WITHOUT locking out real taps!
- const tFloor=Math.max(0,[...rawTravel].sort((a,b)=>b-a)[3]);
- const vFloor=Math.max(0,[...rawVel].sort((a,b)=>b-a)[3]);
- const travel=rawTravel.map(v=>Math.max(0,v-tFloor));
- const vel=rawVel.map(v=>Math.max(0,v-vFloor));
+ // Subtract only the calmest finger (min, capped) for relative motion so 2-, 3-, and 4-finger
+ // chords are NEVER wiped out by a sympathetically-dipping resting finger!
+ const minT=clamp(Math.min(...rawRelTravel),0,baseTravel*.45);
+ const minV=clamp(Math.min(...rawRelVel),0,baseVel*.45);
+ const relTravel=rawRelTravel.map(v=>Math.max(0,v-minT));
+ const relVel=rawRelVel.map(v=>Math.max(0,v-minV));
 
- // Both downward travel AND downward speed must cross threshold (never fires on lift or slow droop).
- const rawScore=travel.map((t,i)=>Math.min(t/travelThresh[i],vel[i]/velThresh[i]));
- const maxScore=Math.max(...rawScore);
- // Winner-take-all neighbor isolation across tendon-coupled fingers (1-2, 2-3, 3-4).
- // Thumb (0) is anatomically independent so thumb + index/middle chords fire cleanly.
- const score=rawScore.map((sc,i)=>{
-   if(maxScore<.90||sc>=maxScore*.65)return sc;
-   if(i>0){
-     const leftN=i>1?rawScore[i-1]:0,rightN=i<4?rawScore[i+1]:0;
-     const strongNeighbor=Math.max(leftN,rightN);
-     if(strongNeighbor>=.85&&strongNeighbor>sc*1.35)return sc*.25;
+ // Multi-finger chord assist: when the hand is horizontally planted (settled >= 180ms after
+ // moving) and 2+ fingertips actively press down together (both real finger engagement
+ // relative to palm AND physical downward drop), blend physical drop so palm-assisted
+ // 2-, 3-, 4-, and 5-key chords play cleanly without flat hand-lowering splats!
+ const settled=now-(tr.movedAt??-Infinity)>=180&&palmSpeedX<.55;
+ let chordDown=0;
+ if(settled){
+   for(let i=0;i<5;i++){
+     if(rawRelTravel[i]>=travelThresh[i]*.40&&rawRelVel[i]>=velThresh[i]*.35&&
+        absTravel[i]>=travelThresh[i]*.95&&absVel[i]>=velThresh[i]*.95)chordDown++;
    }
-   if(maxScore>=1.15&&sc<maxScore*.52)return sc*.25;
+ }
+ const chordGain=chordDown>=4?.86:chordDown>=2?.92:0;
+
+ const rawScore=[];
+ for(let i=0;i<5;i++){
+   // Physical downward guard: fingertip ITSELF must move DOWN and not be a horizontal swipe.
+   if(absVel[i]<velThresh[i]*.35||absTravel[i]<travelThresh[i]*.35){rawScore.push(0);continue}
+   if(sideSpeed[i]>1.0&&absVel[i]<sideSpeed[i]*.45){rawScore.push(0);continue}
+   const activeInChord=chordGain&&rawRelTravel[i]>=travelThresh[i]*.40&&rawRelVel[i]>=velThresh[i]*.35;
+   const effTravel=activeInChord?Math.max(relTravel[i],absTravel[i]*chordGain):relTravel[i];
+   const effVel=activeInChord?Math.max(relVel[i],absVel[i]*chordGain):relVel[i];
+   rawScore.push(Math.min(effTravel/travelThresh[i],effVel/velThresh[i]));
+ }
+
+ // Chord-safe neighbor suppression: NEVER suppress any finger with a clear tap (>= 1.15),
+ // and only suppress weak/borderline sympathetic drag (< 1.15) next to a much stronger
+ // tendon-coupled neighbor (1-2, 2-3, 3-4).
+ const score=rawScore.map((sc,i)=>{
+   if(i===0||sc>=1.15)return sc;
+   const leftN=i>1?rawScore[i-1]:0,rightN=i<4?rawScore[i+1]:0;
+   const strongNeighbor=Math.max(leftN,rightN);
+   if(strongNeighbor>=1.0&&strongNeighbor>sc*1.65)return sc*.25;
    return sc;
  });
 
- return {pos,rawVel,travel,vel,score,travelThresh,velThresh};
+ return {pos,absX,absY,rawVel:absVel,travel:relTravel,vel:relVel,score,travelThresh,velThresh};
 }
 function checkFinger(f,i,id,p,now,st,x,y){
- const pos=st.pos[i],rawVel=st.rawVel[i],sc=st.score[i];
+ const pos=st.pos[i],ax=st.absX[i],ay=st.absY[i],rawVel=st.rawVel[i],sc=st.score[i];
  const travelThresh=st.travelThresh[i],velThresh=st.velThresh[i];
  f.charge=clamp(sc,0,1);
  f.lifting=!f.lock&&rawVel<-velThresh*.45;
@@ -2034,13 +2089,13 @@ function checkFinger(f,i,id,p,now,st,x,y){
 
  // Hold note while fingertip stays down; release cleanly the moment it lifts back up or leaves key.
  if(f.lock){
-   f.lockLow=Math.max(f.lockLow,pos);
-   const lifted=(f.lockLow-pos)>=travelThresh*.45||rawVel<=-velThresh*.50;
+   f.lockLow=Math.max(f.lockLow,ay);
+   const lifted=(f.lockLow-ay)>=travelThresh*.45||rawVel<=-velThresh*.50;
    const movedOff=!p||(Math.abs(p-f.key)>1&&Math.abs(x-(f.lockX??x))>unit*.7);
    if(lifted||movedOff||now-f.last>1100){
      releaseNote(id);
      f.lock=false;f.rearmAfter=now+85;
-     f.hist=[{t:now,p:pos}];
+     f.hist=[{t:now,p:pos,ax,ay}];
    }
    return;
  }
@@ -2058,8 +2113,8 @@ function checkFinger(f,i,id,p,now,st,x,y){
    let pitch=aimedBlack?f.aimKey:(p||f.aimKey);
    if(!pitch&&now-f.lastValidAt<160)pitch=f.lastValidKey;
    if(!pitch){outsideTap=now;return}
-   f.lock=true;f.lockLow=pos;f.lockX=x;f.last=now;f.key=pitch;
-   f.hist=[{t:now,p:pos}];f.aimKey=undefined;
+   f.lock=true;f.lockLow=ay;f.lockX=x;f.last=now;f.key=pitch;
+   f.hist=[{t:now,p:pos,ax,ay}];f.aimKey=undefined;
    const velMidi=clamp(Math.round(72+Math.min(1,(sc-1)/1.4)*44),68,118);
    pressNote(id,pitch,velMidi);
    if(pressed.has(id)){
