@@ -1,12 +1,15 @@
-PIANO STUDIO 21 (v21)
+PIANO STUDIO 22 (v22)
 
-WHAT'S NEW IN v21
-- Rebuilt camera tap detection combining 2D finger curl ratio, downward
-  strike detection, and tabletop lift-and-tap.
-- Frame-rate-independent rolling press window with 2-frame debounce and
-  safe 4-finger motion filtering — stays accurate without false triggers.
-- Live hovered-key highlight, black-key aim preservation, per-finger
-  scaling, saved Sensitivity readout, and clear v21 version badge & modal.
+WHAT'S NEW IN v22
+- Overhauled camera hand tracking stability: GPU-first MediaPipe tracking
+  (with automatic CPU fallback), sharp bilinear 640 px camera frames, and
+  removed noisy optical-flow block matching that caused jumping dots.
+- One-Euro adaptive landmark smoothing across all 21 joints plus a
+  stationary micro-deadzone keeps fingertip dots rock-steady when still
+  with zero lag when moving.
+- 3D metric joint-bend detection (MCP + PIP flexion from worldLandmarks),
+  subtle finger-skeleton overlay, tap charge ring, and selectable
+  Tap / Curl vs Air touch input modes.
 
 SAVE YOUR MUSIC ON THIS COMPUTER
 Extract the ZIP. Run Start.py with Python 3 in VS Code. On macOS you can
@@ -112,13 +115,16 @@ TABLETOP PIANO
 3. Choose 1, 2 or 3 octaves. Set Position and Height so your resting fingers
    sit inside the keys. Use Z and X to shift the register.
 4. Click Test sound to hear middle C. If silent, check the browser tab,
-   audio output and volume. Enable Table taps. The camera status tells you
-   if hands are missing or outside the keys. Hover or rest your hands over
-   the keys (hovered keys glow softly) and tap or curl a finger down cleanly
-   (or lift until the dot turns mint, then tap down). Gold and a brief ring
-   indicate a detected press. Sliding or repositioning the whole hand pauses
-   detection briefly until it settles, and four or five fingers moving
-   together are filtered out. For larger chords use MIDI or touch input.
+   audio output and volume. Enable Sound and choose Input:
+   - Tap / Curl (default): Hover or rest your hands over the keys (hovered
+     keys glow softly) and tap or curl a finger down cleanly (or lift until
+     the dot turns mint, then tap down). A subtle orange arc shows tap
+     progress; gold and a ring indicate a press.
+   - Air touch: Dip any fingertip directly onto a key on screen to play it
+     and lift off to release.
+   Sliding or repositioning the whole hand pauses Tap / Curl briefly until
+   it settles, and four or five fingers moving together are filtered out.
+   For larger chords use MIDI or touch input.
 5. Turn up Sensitivity (1–9, default 5) for lighter taps, or down if you
    get unwanted notes. Your setting is saved automatically. For tricky
    camera angles, use Calibrate. Rest fingertips on the table for two

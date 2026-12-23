@@ -1763,7 +1763,7 @@ $('midiIn').onclick=async()=>{
 const feed=$('feed'),overlay=$('tracking'),tracking=overlay.getContext('2d');
 const main=document.querySelector('main');
 let media=null,camEpoch=0,camFrame,worker,watchdog,busy=false,table=false,frameTicket,cal=null,calTimer;
-let tracks=[],fitted=[],recent=[],avgMs=0,frameCount=0,statStart=0;
+let tracks=[],fitted=[],recent=[],avgMs=0,frameCount=0,statStart=0,visionDelegate='';
 const taps=[4,8,12,16,20];
 function tableLayout(){
  const stage=$('stage');
@@ -1776,7 +1776,7 @@ function resetAir(){
  tracking.clearRect(0,0,overlay.width,overlay.height);
 }
 function stopFeed(){
- anchor=pendingImage=null;flowCount=flowStart=avgMs=0;camEpoch++;cancelAnimationFrame(camFrame);if(frameTicket!=null)feed.cancelVideoFrameCallback?.(frameTicket);
+ flowCount=flowStart=avgMs=0;visionDelegate='';camEpoch++;cancelAnimationFrame(camFrame);if(frameTicket!=null)feed.cancelVideoFrameCallback?.(frameTicket);
  clearTimeout(watchdog);worker?.terminate();worker=null;busy=false;
  media?.getTracks().forEach(t=>t.stop());media=null;feed.srcObject=null;
  table=false;main.classList.remove('table');resetAir();fitted=[];
@@ -1790,26 +1790,75 @@ function changeTable(){
 for(const id of ['keyY','keyH','rangeKeys'])$(id).oninput=changeTable;
 function vecDelta(a,b){return a.map((v,i)=>v-b[i])}
 function dot(a,b){return a.reduce((s,v,i)=>s+v*b[i],0)}
-function describeHand(points){
+// One-Euro adaptive low-pass filter (Casiez et al., CHI 2012): eliminates
+// stationary landmark jitter while keeping zero lag during fast finger taps.
+function oneEuroAlpha(cutoff,dt){
+ const tau=1/(2*Math.PI*cutoff);
+ return 1/(1+tau/dt);
+}
+function makeEuro(minCutoff=1.1,beta=10,dCutoff=1){
+ return {minCutoff,beta,dCutoff,x:null,dx:0};
+}
+function euroStep(f,val,dt){
+ if(f.x===null){f.x=val;f.dx=0;return val}
+ const rawDx=(val-f.x)/dt;
+ const aD=oneEuroAlpha(f.dCutoff,dt);
+ f.dx+=aD*(rawDx-f.dx);
+ const cutoff=f.minCutoff+f.beta*Math.abs(f.dx);
+ const aX=oneEuroAlpha(cutoff,dt);
+ f.x+=aX*(val-f.x);
+ return f.x;
+}
+function smoothModel(tr,rawPoints,dt){
+ if(!tr.lmFilters)tr.lmFilters=Array.from({length:21},()=>[makeEuro(.9,18,1),makeEuro(.9,18,1),makeEuro(1.1,14,1)]);
+ return rawPoints.map((p,idx)=>{
+   const fl=tr.lmFilters[idx];
+   return {x:euroStep(fl[0],p.x,dt),y:euroStep(fl[1],p.y,dt),z:euroStep(fl[2],p.z||0,dt)};
+ });
+}
+function smoothWorld(tr,rawWorld,dt){
+ if(!rawWorld||rawWorld.length!==21)return null;
+ if(!tr.wFilters)tr.wFilters=Array.from({length:21},()=>[makeEuro(1.1,14,1),makeEuro(1.1,14,1),makeEuro(1.1,14,1)]);
+ return rawWorld.map((p,idx)=>{
+   const fl=tr.wFilters[idx];
+   return {x:euroStep(fl[0],p.x,dt),y:euroStep(fl[1],p.y,dt),z:euroStep(fl[2],p.z,dt)};
+ });
+}
+function describeHand(points,world=null,sideLabel=''){
  const aspect=feed.videoHeight/feed.videoWidth||.75;
  const xyz=points.map(p=>[p.x,p.y*aspect,p.z||0]);
  const size=Math.max(.035,Math.hypot(...vecDelta(xyz[0],xyz[9])));
  const dist2=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ const v3=(a,b)=>[a.x-b.x,a.y-b.y,a.z-b.z];
+ const unit3=a=>{const l=Math.hypot(...a)||1;return a.map(c=>c/l)};
+ const angle3=(a,b)=>Math.acos(clamp(dot(a,b),-1,1))/Math.PI;
  const fingers=taps.map((f,i)=>{
    const tip=xyz[f],dip=xyz[f-1],pip=xyz[f-2],root=xyz[f-3],base=xyz[f===4?2:f-3];
    const offset=vecDelta(tip,base).map(v=>v/size);
-   // 2D finger curl ratio (adapted from Air-Piano): 1 - dist(MCP,TIP)/boneSum.
-   // Invariant to camera distance and hand sliding; rises cleanly when a finger taps/curls.
+   // 2D curl ratio + linear 3D metric MCP/PIP flexion angle (from worldLandmarks).
+   // Linear angle responds equally from flat OR curved hand posture, invariant to camera view.
    const segLen=dist2(root,pip)+dist2(pip,dip)+dist2(dip,tip);
-   const curl=segLen>.001?clamp(1-dist2(root,tip)/segLen,0,1):0;
+   const curl2D=segLen>.001?clamp(1-dist2(root,tip)/segLen,0,1):0;
+   let bend3D=0;
+   if(world&&world.length===21){
+     const u0=unit3(v3(world[f-3],world[0]));
+     const u1=unit3(v3(world[f-2],world[f-3]));
+     const u2=unit3(v3(world[f],world[f-2]));
+     const pipAngle=angle3(u1,u2);
+     const mcpAngle=angle3(u0,u1);
+     bend3D=(i===0?pipAngle*.55+mcpAngle*.35:pipAngle*.58+mcpAngle*.48)*.70;
+   }
+   const curl=Math.max(curl2D,bend3D);
    return {x:videoX(points[f].x),y:videoY(points[f].y),
     v:[offset[1],offset[2]*.68,(tip[1]-xyz[0][1])/size*.36,curl]};
  });
- return {x:points[9].x,y:points[9].y,fingers,side:points[5].x<points[17].x?0:1};
+ const side=sideLabel==='Left'?0:sideLabel==='Right'?1:(points[5].x<points[17].x?0:1);
+ return {x:points[9].x,y:points[9].y,fingers,side,sideLabel};
 }
 function calibrationText(){
  if(cal)return;
- $('camNote').textContent=!$('air').checked?'View only. Enable Table taps for sound.':fitted.length?'Calibrated • Tap a finger down or lift and tap. Gold shows a press.':'Auto • Hover or rest hands over keys, then tap a finger down.';
+ const touchMode=$('tapMode')?.value==='touch';
+ $('camNote').textContent=!$('air').checked?'View only. Enable Sound to play.':touchMode?'Air touch • Touch any key directly with your fingertips.':fitted.length?'Calibrated • Tap or curl a finger down to play.':'Tap / Curl • Hover over keys, then tap or curl a finger down.';
 }
 $('calibrate').onclick=()=>{
  init().catch(()=>notify('Click Test sound to enable audio.'));
@@ -1868,9 +1917,18 @@ $('sensitivity').oninput=()=>{
  showSens();
  try{localStorage.setItem('studioTapSens',$('sensitivity').value)}catch{}
 };
-function cameraHit(x,y){
- const edgeY=Math.min(26,kh*.10);
- const edgeX=Math.min(18,unit*.28);
+try{
+ const savedMode=localStorage.getItem('studioTapMode');
+ if(savedMode&&['tap','touch'].includes(savedMode)&&$('tapMode'))$('tapMode').value=savedMode;
+}catch{}
+if($('tapMode'))$('tapMode').onchange=()=>{
+ resetAir();
+ calibrationText();
+ try{localStorage.setItem('studioTapMode',$('tapMode').value)}catch{}
+};
+function cameraHit(x,y,strict=false){
+ const edgeY=strict?0:Math.min(26,kh*.10);
+ const edgeX=strict?0:Math.min(18,unit*.28);
  if(y<topY-edgeY||y>topY+kh+edgeY||x<10-edgeX||x>W-10+edgeX)return undefined;
  return hit(clamp(x,10,W-10),clamp(y,topY,topY+kh));
 }
@@ -1880,14 +1938,15 @@ function tapStatus(message){
 }
 function tapFeedback(hands,now){
  if(cal||!table||$('calibrate').disabled)return;
- if(!$('air').checked)return tapStatus('View only. Enable Table taps for sound.');
+ if(!$('air').checked)return tapStatus('View only. Enable Sound to play.');
  if(audio?.state!=='running')return tapStatus('Audio paused. Click Test sound to enable it.');
- if(now-lastTap<750)return tapStatus('Tap detected • '+lastTapPitch);
+ if(now-lastTap<750)return tapStatus('Playing • '+lastTapPitch);
  if(now-outsideTap<1200)return tapStatus('Tap outside the keys. Adjust Position or Height.');
  if(!hands.length)return tapStatus('No hand detected. Show your whole hand in good light.');
  if(!hands.some(h=>h.fingers.some(f=>cameraHit(f.x,f.y))))return tapStatus('Fingertips outside the keys. Adjust Position or Height.');
+ if($('tapMode')?.value==='touch')return tapStatus('Air touch • Dip a fingertip onto any key to play.');
  const calibrated=hands.every(h=>fitted[h.side]);
- tapStatus((calibrated?'Calibrated':'Auto')+' • Hover or rest hands over keys, then tap a finger down.');
+ tapStatus((calibrated?'Calibrated':'Tap / Curl')+' • Hover over keys, then tap or curl a finger down.');
 }
 // Treat the palm and knuckles as a common reference. Combines curl-ratio
 // tap detection (from Air-Piano / MediaPipe virtual pianos), direct downward
@@ -1967,8 +2026,9 @@ function prepareStroke(tr,hand,model,now){
 function checkFinger(f,i,id,p,v,fit,now,delta,x,y){
  const s=+$('sensitivity').value;
  const scale=fingerScale[i];
- const liftBase=(.118-.009*s)*scale;
- const pressBase=(.110-.0085*s)*scale;
+ // Lower noise floor from One-Euro filtering lets comfortable 1-2cm taps register cleanly.
+ const liftBase=(.105-.0080*s)*scale;
+ const pressBase=(.098-.0078*s)*scale;
  // Positive delta = finger lifted/straightened; Negative delta = finger pressed/curled down.
  const dy=delta[0]*.78+delta[2]*.55,depth=delta[1],curl=-(delta[3]||0);
  const d3=[delta[0],delta[1],delta[2]];
@@ -1976,10 +2036,11 @@ function checkFinger(f,i,id,p,v,fit,now,delta,x,y){
  const lift=fit?measured:Math.max(dy,depth*.68);
  const downDip=fit?-measured:Math.max(-dy,-depth*.68);
  const curlScore=curl*(i===0?.85:1.15);
- // Combined direct press signal: fires on downward dip, finger curl, or both together.
+ // Combined direct press signal: fires on downward dip, finger curl/3D bend, or both together.
  const press=Math.max(downDip,curlScore,downDip*.7+curlScore*.7);
- const liftThresh=fit?clamp(Math.sqrt(fit.len)*(.64-.038*s)*scale,liftBase*.65,liftBase*1.3):liftBase;
- const pressThresh=fit?clamp(Math.sqrt(fit.len)*(.60-.036*s)*scale,pressBase*.65,pressBase*1.3):pressBase;
+ const liftThresh=fit?clamp(Math.sqrt(fit.len)*(.60-.036*s)*scale,liftBase*.65,liftBase*1.3):liftBase;
+ const pressThresh=fit?clamp(Math.sqrt(fit.len)*(.56-.034*s)*scale,pressBase*.65,pressBase*1.3):pressBase;
+ f.charge=clamp(press/Math.max(.01,pressThresh),0,1);
 
  // Keep a 360ms rolling window of recent press values (frame-rate independent!).
  if(!f.hist)f.hist=[];
@@ -2038,16 +2099,8 @@ function checkFinger(f,i,id,p,v,fit,now,delta,x,y){
    return;
  }
 
- // Arm when a fingertip clearly lifts above rest.
- if(now>=(f.rearmAfter||0)&&lift>=liftThresh){
-   f.armed=true;f.liftedAt=now;f.peak=lift;f.peakAt=now;f.peakX=x;
-   f.dropStart=0;f.pressFrames=0;
-   return;
- }
-
- // Path 2: Direct tap / curl strike (works hovering in air OR resting on desk).
- // Requires either 2 consecutive frames over threshold (debounce like Air-Piano)
- // or a strong crisp strike, plus a real recent change (rejects slow hand droop).
+ // Path 2: Direct tap / curl strike (works hovering in air OR resting on desk,
+ // including front-facing laptop webcams where curling shifts raw y toward wrist).
  if(now>=(f.rearmAfter||0)){
    if(press>=pressThresh*.45&&f.pressFrames===0){
      f.pressStartX=x;f.pressStartKey=p;
@@ -2057,12 +2110,19 @@ function checkFinger(f,i,id,p,v,fit,now,delta,x,y){
      const confirmed=f.pressFrames>=2||press>=pressThresh*1.22;
      if(confirmed&&now-f.last>=95){
        const aimedBlack=f.pressStartKey&&keys[f.pressStartKey]?.black&&Math.abs(x-f.pressStartX)<unit*.38;
-       fireTap(aimedBlack?f.pressStartKey:p,'press',press);
+       fireTap(aimedBlack?f.pressStartKey:(p||f.pressStartKey),'press',press);
        return;
      }
    }else if(press<pressThresh*.55){
      f.pressFrames=0;
    }
+ }
+
+ // Arm Path 1 when a fingertip clearly lifts/straightens above rest (never while curling down).
+ if(now>=(f.rearmAfter||0)&&lift>=liftThresh&&curlScore<pressThresh*.45){
+   f.armed=true;f.liftedAt=now;f.peak=lift;f.peakAt=now;f.peakX=x;
+   f.dropStart=0;f.pressFrames=0;
+   return;
  }
 
  // Adapt resting baseline smoothly while finger is calm and near rest.
@@ -2085,27 +2145,68 @@ async function testSound(){
 }
 $('soundTest').onclick=testSound;
 
-function trackHands(points,now=performance.now()){
+function checkTouchFinger(f,id,p,now,x,y){
+ f.charge=0;
+ if(p){
+   if(f.touchCand===p)f.touchFrames=(f.touchFrames||0)+1;
+   else{f.touchCand=p;f.touchFrames=1}
+   f.missFrames=0;
+   if(f.touchFrames>=2&&f.touchKey!==p){
+     if(f.touchKey!=null)releaseNote(id);
+     f.touchKey=p;f.last=now;
+     if(!isDown(p)){
+       pressNote(id,p,96);
+       if(pressed.has(id)){
+         lastTap=now;lastTapPitch=noteText(p);
+         tapRipples.push({x,y,t:now,pitch:p});
+       }
+     }
+   }
+ }else{
+   f.touchFrames=0;f.touchCand=undefined;
+   f.missFrames=(f.missFrames||0)+1;
+   if(f.touchKey!=null&&f.missFrames>=2){
+     releaseNote(id);f.touchKey=undefined;
+   }
+ }
+}
+
+function trackHands(points,now=performance.now(),worlds=[],sides=[]){
  flowCount++;
  if(!flowStart)flowStart=now;
  if(now-flowStart>=1100){
-   $('stats').textContent=Math.round(1000*flowCount/(now-flowStart))+' updates/s · '+Math.round(avgMs)+' ms model';
+   const fps=Math.round(1000*flowCount/(now-flowStart));
+   $('stats').textContent=fps+' fps · '+Math.round(avgMs)+' ms'+(visionDelegate?' · '+visionDelegate:'');
    flowStart=now;flowCount=0;
  }
- const hands=points.map(describeHand);
- if(cal&&hands.length)cal.frames.push({t:now,hands});
- const seen=new Set(),c=tracking;
+ const seen=new Set(),c=tracking,describedHands=[];
+ const touchMode=$('tapMode')?.value==='touch';
  c.clearRect(0,0,W,H);
- for(const hand of hands){
-   let tr=tracks.filter(q=>!seen.has(q)).sort((a,b)=>Math.hypot(a.x-hand.x,a.y-hand.y)-Math.hypot(b.x-hand.x,b.y-hand.y))[0];
-   if(!tr||Math.hypot(tr.x-hand.x,tr.y-hand.y)>.28){
-     tr={id:++trackID,side:hand.side,f:taps.map(()=>({armed:false,last:-Infinity}))};tracks.push(tr)
+ points.forEach((rawModel,idx)=>{
+   const world=worlds[idx]||null;
+   const sideLabel=sides[idx]||'';
+   const rawX=rawModel[9].x,rawY=rawModel[9].y;
+   // Prefer matching an existing track with the same handedness + closest palm.
+   let tr=tracks.filter(q=>!seen.has(q)).sort((a,b)=>{
+     const sideBonusA=sideLabel&&a.sideLabel&&a.sideLabel===sideLabel?0:.12;
+     const sideBonusB=sideLabel&&b.sideLabel&&b.sideLabel===sideLabel?0:.12;
+     return (Math.hypot(a.x-rawX,a.y-rawY)+sideBonusA)-(Math.hypot(b.x-rawX,b.y-rawY)+sideBonusB);
+   })[0];
+   if(!tr||Math.hypot(tr.x-rawX,tr.y-rawY)>.32){
+     tr={id:++trackID,sideLabel,side:sideLabel==='Left'?0:1,f:taps.map(()=>({armed:false,last:-Infinity}))};
+     tracks.push(tr);
    }
-   seen.add(tr);Object.assign(tr,{x:hand.x,y:hand.y,time:now});
+   const dt=clamp((now-(tr.time??(now-33)))/1000,.012,.14);
+   seen.add(tr);
+   // Smooth all 21 landmarks (+ 3D worldLandmarks) through One-Euro filters so dots & joints sit rock-steady when still.
+   const model=smoothModel(tr,rawModel,dt);
+   const smoothedWorld=smoothWorld(tr,world,dt);
+   const hand=describeHand(model,smoothedWorld,sideLabel);
+   describedHands.push(hand);
+   Object.assign(tr,{x:rawX,y:rawY,side:hand.side,sideLabel:sideLabel||tr.sideLabel,time:now});
    const profile=fitted[tr.side];
-   // Repaint a narrow strip of the live feed above the key layer, so
-   // the actual fingers remain visible where they cover black keys.
-   const model=points[hands.indexOf(hand)];
+
+   // Repaint a narrow strip of the live feed above the key layer so fingers remain visible over black keys.
    const px=i=>[videoX(model[i].x),videoY(model[i].y)];
    const span=Math.hypot((model[5].x-model[17].x)*W,(model[5].y-model[17].y)*H);
    c.save();c.beginPath();
@@ -2121,31 +2222,60 @@ function trackHands(points,now=performance.now()){
    c.clip();c.translate(flipX?W:0,flipY?H:0);c.scale(flipX?-1:1,flipY?-1:1);
    c.globalAlpha=.72;c.drawImage(feed,0,0,W,H);c.restore();
 
-   const stroke=!cal&&$('air').checked?prepareStroke(tr,hand,model,now):null;
-   hand.fingers.forEach(({x,y,v},i)=>{
+   // Subtle finger skeleton lines make tracking accuracy immediately visible.
+   c.save();
+   c.strokeStyle='rgba(255,255,255,.32)';c.lineWidth=1.5;
+   for(const f of taps){
+     c.beginPath();
+     for(let j=f-3;j<=f;j++){
+       const [bx,by]=px(j);
+       if(j===f-3)c.moveTo(bx,by);else c.lineTo(bx,by);
+     }
+     c.stroke();
+   }
+   c.restore();
+
+   const stroke=!cal&&$('air').checked&&!touchMode?prepareStroke(tr,hand,model,now):null;
+   hand.fingers.forEach(({x,y},i)=>{
      const f=tr.f[i],id='air/'+tr.id+'/'+i,fit=profile?.[i];
-     // Responsive screen smoothing cuts seam flicker while staying snappy.
-     const movePx=f.sx==null?Infinity:Math.hypot(x-f.sx,y-f.sy);
-     const posAlpha=movePx>Math.max(6,unit*.18)?.85:.55;
-     f.sx=f.sx==null?x:mix(f.sx,x,posAlpha);
-     f.sy=f.sy==null?y:mix(f.sy,y,posAlpha);
-     const p=cameraHit(f.sx,f.sy);
-     if(stroke)checkFinger(f,i,id,p,stroke.smoothed[i],fit,now,stroke.deltas[i],f.sx,f.sy);
-     // Highlight the hovered key softly so aim is unmistakable before tapping.
+     // Micro-deadzone (1.8px) eliminates residual sub-pixel tremor while stationary.
+     if(f.sx==null||Math.hypot(x-f.sx,y-f.sy)>1.8){f.sx=x;f.sy=y}
+     const p=cameraHit(f.sx,f.sy,touchMode);
+     if(!cal&&$('air').checked){
+       if(touchMode)checkTouchFinger(f,id,p,now,f.sx,f.sy);
+       else if(stroke)checkFinger(f,i,id,p,stroke.smoothed[i],fit,now,stroke.deltas[i],f.sx,f.sy);
+     }
+     // Softly highlight the exact hovered key under this fingertip.
      if(p&&!pressed.has(id)){
        const k=keys[p];
        const kx=10+(k.x-left)*unit,kw=unit*(k.black?.612:1)-2,khKey=kh*(k.black?.615:1);
        c.save();
-       c.fillStyle=f.armed?'rgba(97,255,218,.28)':'rgba(97,255,218,.15)';
+       c.fillStyle=f.armed?'rgba(97,255,218,.28)':'rgba(97,255,218,.16)';
        c.beginPath();c.roundRect(kx-kw/2,topY,kw,khKey,3);c.fill();
        c.restore();
      }
-     const radius=clamp(unit*.12,4,10);
+     const radius=clamp(unit*.12,4.5,10);
+     const isPressed=pressed.has(id);
+     // Subtle tap-charge ring in Tap/Curl mode so user can feel the trigger threshold.
+     if(!touchMode&&!isPressed&&p&&(f.charge||0)>.25){
+       c.save();
+       c.beginPath();c.arc(f.sx,f.sy,radius+3.5,-Math.PI/2,-Math.PI/2+Math.PI*2*f.charge);
+       c.strokeStyle='rgba(255,182,68,.85)';c.lineWidth=2;c.stroke();
+       c.restore();
+     }
      c.beginPath();c.arc(f.sx,f.sy,radius,0,Math.PI*2);
-     c.fillStyle=pressed.has(id)?'#ffb644':f.armed?'#61ffda':p?'#ffffffe0':'#ffffff78';c.fill();
-     c.strokeStyle=p?'#0a4f46':'#123c44';c.lineWidth=p?2:1.5;c.stroke();
+     c.fillStyle=isPressed?'#ffb644':f.armed?'#61ffda':p?'#ffffffe8':'#ffffff70';c.fill();
+     c.strokeStyle=isPressed?'#7a4400':p?'#0a4f46':'#123c44';c.lineWidth=p?2:1.5;c.stroke();
+     if(isPressed&&p){
+       c.save();
+       c.font='700 11px system-ui';c.textAlign='center';
+       c.fillStyle='#102e34';c.fillText(noteText(p),f.sx+1,f.sy-radius-5);
+       c.fillStyle='#ffe2a8';c.fillText(noteText(p),f.sx,f.sy-radius-6);
+       c.restore();
+     }
    });
- }
+ });
+ if(cal&&describedHands.length)cal.frames.push({t:now,hands:describedHands});
  tapRipples=tapRipples.filter(r=>now-r.t<240);
  for(const r of tapRipples){
    const u=(now-r.t)/240;
@@ -2154,55 +2284,15 @@ function trackHands(points,now=performance.now()){
    c.strokeStyle='rgba(255,182,68,'+(1-u).toFixed(2)+')';c.lineWidth=2.5;c.stroke();
    c.restore();
  }
- tapFeedback(hands,now);
+ tapFeedback(describedHands,now);
+ // Keep hand filter tracks alive briefly across 1-2 dropped frames so dots don't reset/jump.
  tracks=tracks.filter(tr=>{
-   if(now-tr.time<165)return true;
-   taps.forEach((_,i)=>releaseNote('air/'+tr.id+'/'+i));return false
+   const age=now-tr.time;
+   if(age>=200)taps.forEach((_,i)=>releaseNote('air/'+tr.id+'/'+i));
+   return age<360;
  });
 }
-let trackID=0;
-// In slow inference environments, follow the last detected fingertips between
-// model results with a small local block match. Never queue older video frames.
-const fastView=document.createElement('canvas'),fastCtx=fastView.getContext('2d',{willReadFrequently:true});
-let anchor=null,pendingImage=null,flowCount=0,flowStart=0;
-function smallFrame(){
- const width=320,height=Math.round(width*feed.videoHeight/feed.videoWidth);
- if(fastView.width!==width||fastView.height!==height){fastView.width=width;fastView.height=height}
- fastCtx.drawImage(feed,0,0,width,height);
- return fastCtx.getImageData(0,0,width,height);
-}
-function followPatch(a,b,p){
- const w=a.width,h=a.height,x=Math.round(p.x*w),y=Math.round(p.y*h);
- if(x<8||x>=w-8||y<8||y>=h-8)return p;
- const origin=(x+y*w)*4+1,source=a.data,current=b.data;
- let dx=0,dy=0,best=Infinity,zero=0;
- function check(i,j){
-   if(x+i<6||y+j<6||x+i>=w-6||y+j>=h-6)return;
-   const shift=4*(i+j*w);
-   let err=3*(Math.abs(i)+Math.abs(j));
-   for(let r=-6;r<=6;r+=2)for(let k=-6;k<=6;k+=2){
-     const idx=origin+4*(r*w+k);err+=Math.abs(source[idx]-current[idx+shift]);
-   }
-   if(!i&&!j)zero=err;
-   if(err<best){best=err;dx=i;dy=j}
- }
- check(0,0);if(best<140)return p;
- for(let j=-12;j<=12;j+=3)for(let i=-9;i<=9;i+=3)check(i,j);
- const m=dx,n=dy;
- for(let j=n-1;j<=n+1;j++)for(let i=m-1;i<=m+1;i++)check(i,j);
- if(best>1050||best>zero*.7)return p;
- return {...p,x:p.x+dx/w,y:p.y+dy/h};
-}
-function followNow(image,now){
- if(!anchor||!image||anchor.image.height!==image.height)return;
- if(now-anchor.time>315){anchor=null;trackHands([],now);return}
- const points=anchor.points.map(hand=>{
-   const liveHand=hand.slice();
-   for(const i of [0,2,4,5,8,9,12,13,16,17,20])liveHand[i]=followPatch(anchor.image,image,hand[i]);
-   return liveHand;
- });
- trackHands(points,now);
-}
+let trackID=0;let flowCount=0,flowStart=0;
 
 function videoLoop(token,detect){
  let lastTime=-1;
@@ -2212,12 +2302,9 @@ function videoLoop(token,detect){
    else camFrame=requestAnimationFrame(tick);
    if(feed.readyState<2||feed.currentTime===lastTime||!table)return;
    lastTime=feed.currentTime;
-   const now=performance.now();
-   const image=worker&&avgMs>60?smallFrame():null;
-   if(image&&anchor&&now-anchor.time>32)followNow(image,now);
    if(busy)return;
-   pendingImage=image;busy=true;
-   detect(now);
+   busy=true;
+   detect(performance.now());
  };
  tick();
 }
@@ -2225,29 +2312,31 @@ function runVision(token){
  const url=URL.createObjectURL(new Blob([visionWorker],{type:'text/javascript'}));
  const w=worker=new Worker(url);URL.revokeObjectURL(url);
  let fallback=false;
- const receive=(points,time)=>{
+ const receive=(points,time,worlds=[],sides=[],delegate='')=>{
    if(token!==camEpoch)return;
    busy=false;const now=performance.now(),ms=now-time;
    avgMs=avgMs?avgMs*.8+.2*ms:ms;
-   anchor=pendingImage&&points.length&&ms<260?{image:pendingImage,points,time}:null;
-   // Always feed fresh model landmarks immediately so taps never stall.
-   trackHands(ms<500?points:[],now);
+   if(delegate)visionDelegate=delegate;
+   trackHands(ms<550?points:[],now,worlds,sides);
    clearTimeout(watchdog);
-   watchdog=setTimeout(()=>{if(token===camEpoch)trackHands([],performance.now()+120)},650);
+   watchdog=setTimeout(()=>{if(token===camEpoch)trackHands([],performance.now()+210)},700);
  };
  async function backup(error){
    if(token!==camEpoch||fallback)return;
    fallback=true;console.warn('Using main-thread detector',String(error));w.terminate();worker=null;
    cancelAnimationFrame(camFrame);if(frameTicket!=null)feed.cancelVideoFrameCallback?.(frameTicket);
-   busy=false;
+   busy=false;visionDelegate='CPU';
    try{
      const detector=await window.getHandDetector();if(token!==camEpoch)return;
      const small=document.createElement('canvas'),s=small.getContext('2d');
-     small.width=480;small.height=Math.round(480*feed.videoHeight/feed.videoWidth);
+     small.width=Math.min(640,feed.videoWidth);small.height=Math.round(small.width*feed.videoHeight/feed.videoWidth);
      calibrationText();$('calibrate').disabled=false;
      videoLoop(token,time=>{
        s.drawImage(feed,0,0,small.width,small.height);
-       try{receive(detector.detect(small).landmarks,time)}catch{resetAir();$('camNote').textContent='Tracking unavailable. Try restarting camera.'}
+       try{
+         const res=detector.detect(small);
+         receive(res.landmarks||[],time,res.worldLandmarks||[],(res.handedness||[]).map(h=>h?.[0]?.categoryName||''),'CPU');
+       }catch{resetAir();$('camNote').textContent='Tracking unavailable. Try restarting camera.'}
      });
    }catch{if(token===camEpoch)$('camNote').textContent='Video only. Enable hardware acceleration and try Chrome.'}
  }
@@ -2256,15 +2345,17 @@ function runVision(token){
    if(token!==camEpoch||fallback)return;
    if(data.error)return backup(data.error);
    if(data.ready){
+     visionDelegate=data.delegate||'';
      calibrationText();$('calibrate').disabled=false;
-     const width=Math.min(360,feed.videoWidth),height=Math.round(width*feed.videoHeight/feed.videoWidth);
+     // Sharp bilinear 640px frame avoids nearest-neighbor fingertip shimmer.
+     const width=Math.min(640,feed.videoWidth),height=Math.round(width*feed.videoHeight/feed.videoWidth);
      videoLoop(token,time=>{
-       createImageBitmap(feed,{resizeWidth:width,resizeHeight:height,resizeQuality:'low'}).then(frame=>{
+       createImageBitmap(feed,{resizeWidth:width,resizeHeight:height,resizeQuality:'medium'}).then(frame=>{
          if(token!==camEpoch||fallback){frame.close();return}
          w.postMessage({frame,time},[frame]);
        }).catch(backup);
      });
-   }else receive(data.points,data.time);
+   }else receive(data.points||[],data.time,data.world||[],data.sides||[],data.delegate||'');
  };
  w.postMessage({assets:scanAssets});
 }
