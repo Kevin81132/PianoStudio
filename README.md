@@ -2,13 +2,14 @@
 
 Play music, visualize realistic 3D hand movements, and play directly on your table or in the air using your webcam.
 
-**Current version: `v27`**
+**Current version: `v28`**
 
 ## Versions
 
 | Version | Tag | Highlights |
 | --- | --- | --- |
-| **v27** *(Current)* | `v27` | **Upright contrast tracking + Scan hand color-difference lock + perspective X-stabilizer**: feeds MediaPipe an upright 180°-rotated, contrast-boosted frame (fixing upside-down finger collapse on wooden desks); adds a 2-step **Scan hand** button that learns desk color to dim the background and snap dots onto true color-difference fingertip edges; compensates off-center perspective sideways drift when lifting fingers; restores `v25` stability with silent sideways hand movement and 2–5 key chords. |
+| **v28** *(Current)* | `v28` | **Restored clean direct GPU tracking (`v25`) + responsive velocity taps + new `Desk surface` mode**: removed distorted contrast/mask preprocessing that degraded MediaPipe; recalibrated downward tap thresholds to real 7–14 px desk taps (learned from `kunal0230/Virtual_Piano_With_Computer_Vision`) so taps reliably produce sound; added **Desk surface** mode (`Set surface`, learned from `MustafaLotfi/Paper-Piano` & `kunal0230/main.py`) for 100% predictable multi-finger presses; kept silent sideways hand movement & sideways thumb support. |
+| **v27** | `v27` | Experimental upright contrast canvas and desk color scan (replaced in `v28` by clean direct GPU tracking + `Desk surface` calibration). |
 | **v26** | `v26` | Silent lifting/sideways hand movement (instant palm-lift & sideways-glide guard + physical downward fingertip check) and palm-assisted 2–5 key chord detection. |
 | **v25** | `v25` | Fixed `Front camera (180°)` tap-down vs lift gravity direction so sound plays strictly on physical **downward tap** (and releases on lift); tuned **sideways thumb** geometry (outer-side contact pad, 72% stroke scale, front-edge white-key reach, thumb chord independence). |
 | **v24** | `v24` | Pure **fingertip impulse detector**: removed noisy 3D `worldLandmarks` and occluded PIP/DIP whole-finger curl ratios—tracks only each fingertip's downward travel + velocity relative to the rigid palm anchor with 4th-finger floor subtraction & winner-take-all neighbor isolation. |

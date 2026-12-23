@@ -1,4 +1,14 @@
-PIANO STUDIO 27 (v27)
+PIANO STUDIO 28 (v28)
+
+WHAT'S NEW IN v28
+- Restored clean direct GPU MediaPipe tracking (from v25) with higher
+  detection confidence (0.65 / 0.60) and no artificial image distortion.
+- Much more responsive tap detection: lowered travel & velocity
+  thresholds so normal light-to-medium desk taps reliably make sound,
+  with clean 2-5 key chords and silent sideways hand movement.
+- New "Desk surface" mode (inspired by Paper-Piano & Virtual Piano CV):
+  click Set surface while resting fingertips on your desk, then hover
+  above the desk freely and press any 1-5 fingers down to play.
 
 WHAT'S NEW IN v27
 - Upright contrast-enhanced tracking: rotates Front camera (180°) frames

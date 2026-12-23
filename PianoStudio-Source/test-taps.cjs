@@ -7,8 +7,7 @@ const events=[],pressed=new Map();
 const keys=Array.from({length:109},(_,p)=>({p,black:[1,3,6,8,10].includes(p%12)}));
 let orientationMode='front';
 const context={pressed,feed:{videoHeight:480,videoWidth:640},taps:[4,8,12,16,20],unit:60,keys,
- W:960,H:540,topY:100,kh:300,flipX:true,flipY:true,
- colorW:160,colorH:120,deskBg:null,deskThresh:32,lastColorFrame:null,deskScan:null,
+ W:960,H:540,topY:100,kh:300,flipX:true,flipY:true,surfaceLevel:null,
  videoX:x=>(context.flipX?1-x:x)*960,videoY:y=>(context.flipY?1-y:y)*540,
  localStorage:{getItem:()=>null,setItem:()=>{}},
  $:id=>id==='orientation'?{value:orientationMode}:{value:5,textContent:''},
@@ -17,89 +16,51 @@ const context={pressed,feed:{videoHeight:480,videoWidth:640},taps:[4,8,12,16,20]
  isDown:p=>[...pressed.values()].includes(p),noteText:String};
 vm.runInNewContext(filterCode+'\n'+caseCode+'\n'+touchCode,context);
 
-// 1. Color-difference fingertip refinement pulls drifted dot back onto foreground fingertip
-{
- const bg=new Uint8Array(160*120*3).fill(180); // uniform tan desk
- const frame=new Uint8ClampedArray(160*120*4);
- for(let i=0;i<160*120;i++){frame[i*4]=180;frame[i*4+1]=180;frame[i*4+2]=180;frame[i*4+3]=255}
- // Put a high-contrast fingertip patch at (x=84, y=60) while MediaPipe drifted left to (x=80, y=60)
- for(let y=58;y<=62;y++)for(let x=83;x<=86;x++){
-   const idx=(y*160+x)*4;frame[idx]=240;frame[idx+1]=110;frame[idx+2]=110;
- }
- context.deskBg=bg;context.lastColorFrame=frame;context.deskThresh=30;
- const pts=Array.from({length:21},()=>({x:.5,y:.5}));
- pts[8]={x:80/160,y:60/120};
- const refined=context.refineFingertipsByColor(pts);
- assert.ok(refined[8].x>80/160+.005,'Color-difference lock should pull drifted fingertip toward real fingertip');
- context.deskBg=null;context.lastColorFrame=null;
-}
-
-// 2. Anti-collapse guard separates collapsed ring/pinky dots back toward their own fingers
-{
- const pts=Array.from({length:21},()=>({x:.5,y:.7}));
- pts[0]={x:.65,y:.90};pts[9]={x:.65,y:.72};
- // Properly spaced knuckles (13=ring MCP, 17=pinky MCP)
- pts[13]={x:.70,y:.72};pts[14]={x:.71,y:.64};pts[15]={x:.71,y:.58};pts[16]={x:.72,y:.54};
- pts[17]={x:.78,y:.73};pts[18]={x:.79,y:.66};pts[19]={x:.79,y:.60};
- // Simulate MediaPipe glitch collapsing pinky tip (20) right on top of ring tip (16)!
- pts[20]={x:.725,y:.545};
- const fixed=context.preventTipCollapse(pts);
- const beforeDist=Math.hypot(pts[16].x-pts[20].x,pts[16].y-pts[20].y);
- const afterDist=Math.hypot(fixed[16].x-fixed[20].x,fixed[16].y-fixed[20].y);
- assert.ok(afterDist>beforeDist*2,'Anti-collapse should separate glitched pinky dot away from ring dot');
-}
-
-// 3. Upright Front camera (180°): lift = SILENT + perspective X-stabilizer damps sideways drift;
-//    tap down = PLAYS; sideways thumb works!
+// 1. Clean direct Front camera (180°): lift = SILENT, responsive light tap down (~9px) = PLAYS!
 {
  orientationMode='front';context.flipX=true;context.flipY=true;
  const tr={id:99,f:Array.from({length:5},()=>({last:-Infinity}))};
- // Upright display coords: wrist at bottom (y=0.85), fingertips above wrist (y=0.45), right hand at x=0.72
- const makeUpright=(indexRawDeltaY=0,indexDriftX=0,thumbRawDeltaY=0)=>{
-   const pts=Array.from({length:21},()=>({x:.72,y:.65}));
-   pts[0]={x:.72,y:.85};
-   pts[9]={x:.72,y:.65};
+ const makeRaw=(indexRawDeltaY=0,thumbRawDeltaY=0)=>{
+   const pts=Array.from({length:21},()=>({x:.5,y:.35}));
+   pts[0]={x:.5,y:.15};
+   pts[9]={x:.5,y:.35};
    const roots=[1,5,9,13,17],tips=[4,8,12,16,20];
    for(let i=0;i<5;i++){
-     const fx=.62+i*.05;
-     pts[roots[i]]={x:fx,y:.65};
-     pts[roots[i]+1]={x:fx,y:.58};
-     pts[roots[i]+2]={x:fx,y:.51-(i===0?thumbRawDeltaY:0)};
-     // In Front 180° upright display: rawY decreases on lift -> upright y INCREASES!
-     const dy=i===1?-indexRawDeltaY:i===0?-thumbRawDeltaY:0;
-     pts[tips[i]]={x:fx+(i===1?indexDriftX:0),y:.45+dy};
+     const fx=.35+i*.07;
+     pts[roots[i]]={x:fx,y:.35};
+     pts[roots[i]+1]={x:fx,y:.42};
+     pts[roots[i]+2]={x:fx,y:.49+(i===0?thumbRawDeltaY:0)};
+     pts[tips[i]]={x:fx,y:.55+(i===1?indexRawDeltaY:i===0?thumbRawDeltaY:0)};
    }
    return pts;
  };
- let t=100,baseDotX=0;
- const step=(iy=0,dx=0,ty=0)=>{
-   const h=context.describeHand(makeUpright(iy,dx,ty),'Right',tr,true);
+ let t=100;
+ const step=(iy=0,ty=0)=>{
+   const h=context.describeHand(makeRaw(iy,ty),'Right',tr);
    const st=context.prepareStroke(tr,h,t+=33);
    if(st)tr.f.forEach((f,i)=>context.checkFinger(f,i,'air/99/'+i,60+i,t,st,h.fingers[i].x,h.fingers[i].y));
    return h;
  };
- for(let k=0;k<6;k++)baseDotX=step(0,0,0).fingers[1].x;
+ for(let k=0;k<6;k++)step(0,0);
  assert.deepEqual(events,[]);
- // Lift index finger UP (rawY = -0.05) WITH +12px (+0.0125) perspective rightward drift
- step(-0.02,0.005,0);
- const lifted=step(-0.05,0.0125,0);
- assert.deepEqual(events,[],'Lifting finger UP must NEVER play sound!');
- const netDriftPx=Math.abs(lifted.fingers[1].x-baseDotX);
- assert.ok(netDriftPx<8,'Perspective X-stabilizer should damp sideways drift (got '+netDriftPx.toFixed(1)+'px)');
- // Tap index finger DOWN onto desk -> PLAYS [61]!
- step(-0.02,0.005,0);step(0,0,0);
+ // Lift index finger UP (-0.025 rawY = ~12px at 480p) -> MUST BE SILENT!
+ step(-0.012,0);step(-0.025,0);step(-0.025,0);
+ assert.deepEqual(events,[],'Lifting finger must NEVER make sound!');
+ // Light normal tap DOWN (+0.020 rawY = ~9.6px at 480p) -> MUST PLAY [61]!
+ step(-0.015,0);step(-0.005,0);
  assert.deepEqual(events.splice(0),[61]);
- step(-0.03,0,0);
+ // Lift releases cleanly
+ step(-0.025,0);
  assert.equal(pressed.size,0);
- // Sideways thumb tap -> PLAYS [60]!
- for(let k=0;k<6;k++)step(0,0,0);
- step(0,0,-0.025);step(0,0,-0.025);
- step(0,0,0.005);
+ // Sideways thumb light tap -> PLAYS [60]!
+ for(let k=0;k<6;k++)step(0,0);
+ step(0,-0.018);step(0,-0.018);
+ step(0,0.002);
  assert.deepEqual(events.splice(0),[60]);
  pressed.clear();
 }
 
-// 4. Silent movement + v25 stability + 2-5 key chords
+// 2. Silent movement + responsive single taps + effortless 2-5 key chords
 let time=0;
 const tr={id:1,f:Array.from({length:5},()=>({last:-Infinity}))};
 function frame(y=[0,0,0,0,0],palmX=.5,palmY=.5,absOverride=null){
@@ -114,7 +75,7 @@ function frame(y=[0,0,0,0,0],palmX=.5,palmY=.5,absOverride=null){
 function settle(y=[0,0,0,0,0],px=.5,py=.5){for(let k=0;k<10;k++)frame(y,px,py)}
 settle();
 
-// Lifting whole hand UP with dangling fingers -> 0 notes
+// Lifting hand UP with dangling fingers -> 0 notes
 for(let k=1;k<=6;k++){
  const py=.5-k*.02;
  const lag=[.08,.09,.10,.09,.08];
@@ -126,7 +87,7 @@ assert.deepEqual(events,[]);
 // Gliding sideways with wobble -> 0 notes
 for(let k=1;k<=8;k++){
  const px=.5+k*.018;
- const wobble=k%2?[0,.12,0,.11,0]:[.10,0,.12,0,.10];
+ const wobble=k%2?[0,.10,0,.09,0]:[.08,0,.10,0,.08];
  frame(wobble,px,.38);
 }
 assert.deepEqual(events,[]);
@@ -135,46 +96,79 @@ assert.deepEqual(events,[]);
 for(let k=1;k<=6;k++)frame([0,0,0,0,0],.644,.38+k*.02);
 assert.deepEqual(events,[]);
 
-// Immediate single tap after stopping -> PLAYS!
+// Immediate light tap right after stopping -> PLAYS!
 frame([0,0,0,0,0],.644,.50);
-frame([0,.13,0,0,0],.644,.50);
+frame([0,.075,0,0,0],.644,.50);
 assert.deepEqual(events.splice(0),[61]);
-for(let k=1;k<=8;k++)frame([0,.13*(1-k/8),0,0,0],.644,.50);
+for(let k=1;k<=8;k++)frame([0,.075*(1-k/8),0,0,0],.644,.50);
 settle([0,0,0,0,0],.644,.50);
 settle([0,0,0,0,0],.5,.5);
 events.splice(0);pressed.clear();
 
-// Whole-hand wobble where 4 fingers jitter +0.05 (thumb 0) -> 0 false notes (v25 stability!)
-frame([0,.05,.05,.05,.05]);
-assert.deepEqual(events,[]);
+// Stationary jitter (±0.012 spans) -> 0 false notes
+for(let k=0;k<25;k++)frame(Array.from({length:5},(_,i)=>((k+i)%2?1:-1)*.012));
 settle();
+assert.deepEqual(events,[]);
 
-// Sympathetic neighbor drag -> ONLY middle plays!
-frame([.01,.086,.18,.086,.01]);
+// Sympathetic neighbor drag (middle strong .14, neighbor borderline .053) -> ONLY middle plays!
+frame([0,.053,.14,.053,0]);
 assert.deepEqual(events.splice(0),[62]);
-for(let k=1;k<=10;k++)frame([0,.086*(1-k/10),.18*(1-k/10),.086*(1-k/10),0]);
+for(let k=1;k<=10;k++)frame([0,.053*(1-k/10),.14*(1-k/10),.053*(1-k/10),0]);
 settle();assert.deepEqual(events,[]);
 
 // 2-finger adjacent chord -> BOTH play!
-frame([0,.18,.11,0,0]);
+frame([0,.11,.075,0,0]);
 assert.deepEqual(events.splice(0),[61,62]);
-for(let k=1;k<=10;k++)frame([0,.18*(1-k/10),.11*(1-k/10),0,0]);
+for(let k=1;k<=10;k++)frame([0,.11*(1-k/10),.075*(1-k/10),0,0]);
 settle();assert.deepEqual(events,[]);
 
-// 3-finger triad chord even with resting ring dipping halfway -> ALL 3 play!
-frame([.09,0,.14,.06,.13]);
+// 3-finger triad chord -> ALL 3 play!
+frame([.06,0,.085,.02,.08]);
 assert.deepEqual(events.splice(0),[60,62,64]);
-for(let k=1;k<=10;k++)frame([.09*(1-k/10),0,.14*(1-k/10),.06*(1-k/10),.13*(1-k/10)]);
+for(let k=1;k<=10;k++)frame([.06*(1-k/10),0,.085*(1-k/10),.02*(1-k/10),.08*(1-k/10)]);
 settle();assert.deepEqual(events,[]);
 
-// 4-finger chord with slight palm drop -> ALL 4 play (5th stays silent)!
-frame([.05,.07,.07,.07,0],.5,.522);
+// 4-finger chord with palm drop -> ALL 4 play (5th stays silent)!
+frame([.03,.04,.04,.04,0],.5,.516);
 assert.deepEqual(events.splice(0),[60,61,62,63]);
-for(let k=1;k<=10;k++)frame([0,0,0,0,0],.5,.522-.022*k/10);
+for(let k=1;k<=10;k++)frame([0,0,0,0,0],.5,.516-.016*k/10);
 settle();assert.deepEqual(events,[]);
 
 // 5-finger chord -> ALL 5 play!
-frame([.05,.06,.06,.06,.06],.5,.525);
+frame([.03,.04,.04,.04,.04],.5,.518);
 assert.deepEqual(events.splice(0),[60,61,62,63,64]);
+pressed.clear();
 
-console.log('All v27 upright, color-lock, anti-collapse, X-stabilizer, and chord tests passed');
+// 3. New Desk surface mode (Paper-Piano / kunal0230): hover = silent, touch surface = instant play!
+{
+ context.surfaceLevel=.65;
+ const f={last:-Infinity};
+ // Hovering 0.06 above surface -> SILENT
+ context.checkSurfaceFinger(f,'air/3/1',62,.59,1000,300,260);
+ assert.deepEqual(events,[]);
+ // Press down onto desk surface (.65) -> PLAYS IMMEDIATELY!
+ context.checkSurfaceFinger(f,'air/3/1',62,.65,1033,300,260);
+ assert.deepEqual(events.splice(0),[62]);
+ // Stay pressed -> no double-trigger
+ context.checkSurfaceFinger(f,'air/3/1',62,.66,1066,300,260);
+ assert.deepEqual(events,[]);
+ // Lift back up above surface -> releases cleanly!
+ context.checkSurfaceFinger(f,'air/3/1',62,.60,1100,300,260);
+ assert.equal(pressed.has('air/3/1'),false);
+}
+
+// 4. Touch keys mode
+{
+ const f={};
+ context.checkTouchFinger(f,'air/2/1',64,1000,300,200);
+ assert.deepEqual(events,[]);
+ context.checkTouchFinger(f,'air/2/1',undefined,1035,300,90);
+ context.checkTouchFinger(f,'air/2/1',64,1070,300,200);
+ context.checkTouchFinger(f,'air/2/1',64,1105,300,200);
+ assert.deepEqual(events.splice(0),[64]);
+ context.checkTouchFinger(f,'air/2/1',undefined,1140,300,90);
+ context.checkTouchFinger(f,'air/2/1',undefined,1175,300,90);
+ assert.equal(pressed.has('air/2/1'),false);
+}
+
+console.log('All v28 clean tracking, responsive tap, chord, and Desk surface tests passed');
