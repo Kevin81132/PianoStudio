@@ -1,4 +1,16 @@
-PIANO STUDIO 26 (v26)
+PIANO STUDIO 27 (v27)
+
+WHAT'S NEW IN v27
+- Upright contrast-enhanced tracking: rotates Front camera (180°) frames
+  right-side up before MediaPipe runs so fingers stop collapsing or
+  jumping on wooden desks.
+- New "Scan hand" button: 2-step scan learns your desk color (1.5 s) and
+  fingertip contrast (2 s) to pop your hands off matching backgrounds and
+  snap fingertip dots onto the real color-difference fingertip edges.
+- Perspective X-stabilizer + anti-collapse guard keeps fingertip dots from
+  drifting sideways when lifting fingers straight up off-center.
+- Restores v25's clean single-note stability while keeping silent sideways
+  hand movement and reliable 2-, 3-, 4-, and 5-key chords.
 
 WHAT'S NEW IN v26
 - Silent hand movement: lifting your hand and gliding sideways to another
