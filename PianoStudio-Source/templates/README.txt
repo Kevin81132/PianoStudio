@@ -1,4 +1,14 @@
-PIANO STUDIO 22 (v22)
+PIANO STUDIO 23 (v23)
+
+WHAT'S NEW IN v23
+- Direct zero-copy GPU MediaPipe tracking straight from the webcam video
+  texture for low latency, with automatic 320 px CPU worker fallback.
+- Fixed inverted vertical tap direction in Front camera (180°) view so
+  pressing a finger down plays that finger instead of triggering others.
+- Winner-take-all finger isolation + smoothed palm-span normalization
+  eliminates cross-finger false triggers while keeping chords intact.
+- Snappier One-Euro smoothing, instant 1-frame crisp strikes, and an
+  improved Touch keys mode with a visual hover guide line.
 
 WHAT'S NEW IN v22
 - Overhauled camera hand tracking stability: GPU-first MediaPipe tracking
