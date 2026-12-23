@@ -1,4 +1,12 @@
-PIANO STUDIO 20
+PIANO STUDIO 21 (v21)
+
+WHAT'S NEW IN v21
+- Rebuilt camera tap detection combining 2D finger curl ratio, downward
+  strike detection, and tabletop lift-and-tap.
+- Frame-rate-independent rolling press window with 2-frame debounce and
+  safe 4-finger motion filtering — stays accurate without false triggers.
+- Live hovered-key highlight, black-key aim preservation, per-finger
+  scaling, saved Sensitivity readout, and clear v21 version badge & modal.
 
 SAVE YOUR MUSIC ON THIS COMPUTER
 Extract the ZIP. Run Start.py with Python 3 in VS Code. On macOS you can
@@ -105,15 +113,16 @@ TABLETOP PIANO
    sit inside the keys. Use Z and X to shift the register.
 4. Click Test sound to hear middle C. If silent, check the browser tab,
    audio output and volume. Enable Table taps. The camera status tells you
-   if hands are missing or outside the keys. Let your hand settle for a moment. Lift one fingertip until its dot
-   turns mint, then tap down promptly. Gold indicates a detected press.
-   Sliding or repositioning the hand pauses detection until it settles.
-   Camera mode rejects four or five fingers moving together on one hand
-   because that motion resembles a whole-hand shift. For larger chords
-   use MIDI or touch input.
-5. Turn up Sensitivity for smaller taps, or down for unwanted notes. For
-   tricky camera angles, use Calibrate. Rest fingertips on the table for
-   two seconds. When prompted, raise fingertips about 2 cm with wrists
+   if hands are missing or outside the keys. Hover or rest your hands over
+   the keys (hovered keys glow softly) and tap or curl a finger down cleanly
+   (or lift until the dot turns mint, then tap down). Gold and a brief ring
+   indicate a detected press. Sliding or repositioning the whole hand pauses
+   detection briefly until it settles, and four or five fingers moving
+   together are filtered out. For larger chords use MIDI or touch input.
+5. Turn up Sensitivity (1–9, default 5) for lighter taps, or down if you
+   get unwanted notes. Your setting is saved automatically. For tricky
+   camera angles, use Calibrate. Rest fingertips on the table for two
+   seconds. When prompted, raise fingertips about 2 cm with wrists
    stationary for two seconds. Include both hands if using both. Auto
    detection remains active for fingers without a calibration.
 6. Turn off Table taps for video only. Use Hands to hide the guide while

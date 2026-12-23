@@ -1,0 +1,4 @@
+.DS_Store
+PianoStudio-Source/node_modules/
+PianoStudio-Source/dist/
+PianoStudio-Source/*.min.js

@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><!--LOCAL_PLAYER--><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2236%22%20height%3D%2236%22%20viewBox%3D%220%200%2040%2040%22%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2212%22%20fill%3D%22%23103f46%22/%3E%3Cpath%20stroke%3D%22%237cf2cf%22%20stroke-width%3D%223.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20fill%3D%22none%22%20d%3D%22M5%2022h4l4-9%205%2016%206-20%204%2011h6%22/%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2227%22%20r%3D%223%22%20fill%3D%22%2382baff%22/%3E%3C/svg%3E"><title>Piano Studio</title>
+<!doctype html><html lang="en"><!--LOCAL_PLAYER--><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2236%22%20height%3D%2236%22%20viewBox%3D%220%200%2040%2040%22%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2212%22%20fill%3D%22%23103f46%22/%3E%3Cpath%20stroke%3D%22%237cf2cf%22%20stroke-width%3D%223.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20fill%3D%22none%22%20d%3D%22M5%2022h4l4-9%205%2016%206-20%204%2011h6%22/%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2227%22%20r%3D%223%22%20fill%3D%22%2382baff%22/%3E%3C/svg%3E"><title>Piano Studio v21</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#141720;color:#f5f6fb;font:14px system-ui,sans-serif;--mint:#0b7567;--left:#6dbbff;--right:#c3a0ff}main{grid-template-columns:minmax(0,1fr);height:100dvh;min-height:640px;display:grid;grid-template-rows:64px minmax(210px,30%) 72px 40px 1fr}
 header,nav,.row,aside,.legend,button{display:flex;align-items:center;gap:14px}
@@ -128,8 +128,19 @@ main.live{grid-template-rows:60px 46px auto 48px 40px minmax(290px,1fr);height:1
 @media(max-width:1100px){#storage17{display:none}}
 #tableControls #orientation{max-width:unset;padding:6px;min-width:0}#tableControls #device{min-width:88px}
 @media(max-width:1100px){#tableControls #orientation{max-width:140px}}
+#versionBadge{background:#e5f4ee;color:#086e61;border:1px solid #b5dcd3;border-radius:999px;font-size:11px;font-weight:700;padding:4px 10px;letter-spacing:.3px;flex-shrink:0;white-space:nowrap}
+#versionBadge:hover{background:#d4ece3;border-color:#086e61}
+#sensVal{display:inline-block;min-width:1.1em;text-align:center;font-weight:700;color:#086e61;font-variant-numeric:tabular-nums}
+#versions{max-height:88vh;overflow:auto;width:min(540px,96%);padding:22px}
+#versions .ver-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+#versions .ver-item{border-top:1px solid #d5e1df;padding:12px 0}
+#versions .ver-tag{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#0a4f46;font-size:14px}
+#versions .ver-now{background:#086e61;color:#fff;font-size:10px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;padding:2px 7px;border-radius:999px}
+#versions ul{margin:8px 0 0;padding-left:18px;color:#3d585b;font-size:13px;line-height:1.5}
+#versions .ver-links{margin-top:12px;padding-top:12px;border-top:1px solid #d5e1df;font-size:12px;color:#50696c}
+#versions a{color:#086e61;font-weight:600}
 </style>
-<main><header><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#103f46"/><path stroke="#7cf2cf" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M5 22h4l4-9 5 16 6-20 4 11h6"/><circle cx="32" cy="27" r="3" fill="#82baff"/></svg><strong>Piano Studio</strong><div class="sp"></div>
+<main><header><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#103f46"/><path stroke="#7cf2cf" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M5 22h4l4-9 5 16 6-20 4 11h6"/><circle cx="32" cy="27" r="3" fill="#82baff"/></svg><strong>Piano Studio</strong><button type="button" id="versionBadge" title="Current version: v21 (click for version history)">v21</button><div class="sp"></div>
 <div class="group" id="sound" aria-label="Sound mode"><button data-sound="piano" aria-pressed="true" title="Natural piano decay and room resonance">Real Piano</button><button data-sound="midi" aria-pressed="false" title="Short release with MIDI pedal timing">MIDI</button></div>
 <button type="button" id="humanLabel" aria-label="Humanize" aria-pressed="true" title="Softer attacks, MIDI dynamics and 27% timing correction. Dense runs keep their timing.">Humanize <span id="humanState">On</span></button>
 <label id="simplifyLabel" title="Reduce dense chords to at most three notes per hand"><input type="checkbox" id="simplify">Simplify chords</label>
@@ -150,7 +161,7 @@ main.live{grid-template-rows:60px 46px auto 48px 40px minmax(290px,1fr);height:1
     <select id="rangeKeys" aria-label="Keyboard range"><option value="8">1 octave</option><option value="15" selected>2 octaves</option><option value="22">3 octaves</option></select>
     <label>Position <input type="range" min="0" max="100" value="36" id="keyY"></label>
     <label>Height <input type="range" min="22" max="88" value="58" id="keyH"></label>
-    <label>Sensitivity <input type="range" min="1" max="9" value="5" id="sensitivity"></label>
+    <label>Sensitivity <input type="range" min="1" max="9" value="5" id="sensitivity"><span id="sensVal">5</span></label>
   </div>
   <div class="row"><span id="camNote">Aim a camera down at your table from slightly behind your hands.</span><button id="soundTest" title="Play middle C through the piano audio output">Test sound</button><span id="stats"></span></div>
  </div>
@@ -170,6 +181,16 @@ main.live{grid-template-rows:60px 46px auto 48px 40px minmax(290px,1fr);height:1
 <div class="row"><button id="backup17" disabled>Back up library</button><button id="restore17">Restore backup</button><button id="retry17" hidden>Retry saving</button><input id="archive17" type="file" accept=".json" hidden></div>
 <p id="storeHelp">For automatic copies on your computer, use Start.py. Browser libraries depend on the browser profile and launch method. Restore merges a backup with your current library.</p></div>
 <p>Import or drop MIDI, KAR, TXT, CSV, MusicXML or MXL files. Try a TXT line like C4 E4 G4 C5:2 or C4+E4+G4:2.</p><div id="list"></div></dialog><div id="msg" hidden></div>
+<dialog id="versions"><div class="row ver-head"><strong class="sp">Piano Studio Versions</strong><button type="button" id="closeVersions">Close</button></div>
+<div class="ver-item"><div class="ver-tag">v21 <span class="ver-now">Current</span></div>
+<ul><li>Rebuilt camera tap detection combining 2D finger curl ratio (inspired by MediaPipe Air-Piano), downward strike detection, and tabletop lift-and-tap.</li>
+<li>Frame-rate-independent 360 ms rolling press window with 2-frame debounce and safe 4-finger motion filtering — responsive without hair-trigger palm resets or false notes.</li>
+<li>Live hovered-key highlight, black-key aim preservation, per-finger scaling, faster repeat taps, and saved Sensitivity readout.</li>
+<li>Added clear version indicator and release history in the header.</li></ul></div>
+<div class="ver-item"><div class="ver-tag">v20 &amp; v19</div>
+<ul><li>Tabletop Piano camera hand tracking with optional calibration, camera orientation presets, and live overlay.</li>
+<li>Local SQLite library launcher (Start.py), JSON backup/restore, Humanize, Simplify chords, and 3D hand setup.</li></ul></div>
+<div class="ver-links">Source repository: <a href="https://github.com/Kevin81132/PianoStudio/tree/main/PianoStudio-Source" target="_blank" rel="noopener">github.com/Kevin81132/PianoStudio</a></div></dialog>
 
 <dialog id="scan" aria-labelledby="scanHeading">
 <div class="row"><h2 class="sp" id="scanHeading">Hand setup</h2><button id="dismiss">Close</button></div>
