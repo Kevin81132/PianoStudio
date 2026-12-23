@@ -1,4 +1,15 @@
-PIANO STUDIO 23 (v23)
+PIANO STUDIO 24 (v24)
+
+WHAT'S NEW IN v24
+- Pure fingertip impulse tracking: tracks only each fingertip's own
+  downward travel and speed relative to the rigid palm center (removed
+  noisy 3D worldLandmarks and occluded whole-finger curl ratios).
+- Unified 220 ms rolling Travel + Velocity detector catches direct taps,
+  tabletop lift-and-taps (even after a pause), and rapid repeats without
+  sliding or arm-weight lockouts swallowing your notes.
+- 4th-finger floor subtraction + winner-take-all neighbor isolation keeps
+  resting and adjacent fingers quiet while 1-, 2-, and 3-finger chords
+  play cleanly.
 
 WHAT'S NEW IN v23
 - Direct zero-copy GPU MediaPipe tracking straight from the webcam video
