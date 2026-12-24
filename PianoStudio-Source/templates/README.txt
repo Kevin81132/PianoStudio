@@ -1,4 +1,15 @@
-PIANO STUDIO 29 (v29)
+PIANO STUDIO 30 (v30)
+
+WHAT'S NEW IN v30
+- Restored the clean light Piano Studio background, white sheet music,
+  and classic light UI theme (keeping RH / LH numbered notation and the
+  glowing cyan active pedal).
+- True 3D sculpted translucent glass hands: oblique ~16° pianist-POV 3D
+  camera (with exact key alignment), rich 3D cylindrical glass shading,
+  height-responsive fingertip contact shadows, and warm golden press bloom.
+- Natural 3D pianist hand movement: dynamic wrist roll toward active
+  fingers, gentle chord-weight wrist dip, subtle forearm yaw, higher
+  arched finger hover, and expressive vertical lift-and-strike arcs.
 
 WHAT'S NEW IN v29
 - Holographic X-ray glass 3D hands: custom Fresnel translucent glass

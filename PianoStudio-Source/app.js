@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id), clamp=(n,l,h)=>Math.max(l,Math.min(n,h)
 function after(arr,t,key='t'){let l=0,h=arr.length;while(l<h){let m=(l+h)>>1;if(arr[m][key]<=t)l=m+1;else h=m}return l}
 let timer,live=false,repeating=false;
 function notify(s){$('msg').textContent=s;$('msg').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('msg').hidden=true,5500)}
-const keys=[],colors=['#ff962e','#9c7dff'];let whites=0;
+const keys=[],colors=['#ff942e','#4686ee'];let whites=0;
 for(let p=21;p<=108;p++){let black=[1,3,6,8,10].includes(p%12);keys[p]={p,black,x:black?whites:whites++ +.5}}
 const presets=['Ode to Joy','Twinkle, Twinkle, Little Star','Jingle Bells'];
 function preset(id){
@@ -545,9 +545,9 @@ function engrave(start,paper){
  chunks.push({bar,parts,width});total+=width
  }
  W=Math.max(total,W);paper.replaceChildren();
- let renderer=new V.Renderer(paper,V.Renderer.Backends.SVG);renderer.resize(W,338);
+ let renderer=new V.Renderer(paper,V.Renderer.Backends.SVG);renderer.resize(W,330);
  let ctx=renderer.getContext(),svg=paper.firstChild;
- svg.setAttribute('viewBox','0 0 '+W+' 338');ctx.setFillStyle('#edf3ff').setStrokeStyle('#edf3ff');
+ svg.setAttribute('viewBox','0 0 '+W+' 330');ctx.setFillStyle('#242837').setStrokeStyle('#242837');
  let x=25,points=[],prev=[null,null];
  const jianpuDegree=['1','#1','2','#2','3','4','#4','5','#5','6','#6','7'];
  const cipherMarks=[];
@@ -584,39 +584,39 @@ function engrave(start,paper){
    if($('digits').checked && m.ns.length===1 && m.ns[0].f!=null && m.ns[0].b>=m.b-.12 && m.ns[0].b<m.b+.13){
      const y=m.h ? Math.min(40,m.tick.getYs()[0]-42) : Math.max(222,m.tick.getYs()[0]+42);
      ctx.save();
-     ctx.setFont('Arial',10,'bold').setFillStyle(m.h?'#b49bff':'#ffaa48');
+     ctx.setFont('Arial',10,'bold').setFillStyle(m.h?'#087866':'#c86300');
      ctx.fillText(String(m.ns[0].f+1),noteX-3,y);
      ctx.restore();
    }
  }
  if(!k)new V.StaveConnector(...staves).setType(V.StaveConnector.type.BRACE).setContext(ctx).draw();
  new V.StaveConnector(...staves).setType(V.StaveConnector.type.SINGLE_LEFT).setContext(ctx).draw();
- ctx.save();ctx.setFont('Arial',10,'bold').setFillStyle('#7486ad');ctx.fillText(String(start+k+1),x+3,24);ctx.restore();
+ ctx.save();ctx.setFont('Arial',10,'bold').setFillStyle('#81848e');ctx.fillText(String(start+k+1),x+3,24);ctx.restore();
  x+=bw
  }
  // Synchronized RH / LH numbered cipher notation (Jianpu 1-7) strip below grand staff
  let cipherSvg='<g font-family="system-ui,sans-serif" font-size="11" font-weight="600" text-anchor="middle">';
- cipherSvg+='<line x1="20" y1="248" x2="'+(W-20)+'" y2="248" stroke="#223052" stroke-width="1"/>';
- cipherSvg+='<text x="14" y="274" fill="#9fb2dc" font-size="9" text-anchor="start">RH</text>';
- cipherSvg+='<text x="14" y="308" fill="#ffb057" font-size="9" text-anchor="start">LH</text>';
+ cipherSvg+='<line x1="20" y1="246" x2="'+(W-20)+'" y2="246" stroke="#d5e1df" stroke-width="1"/>';
+ cipherSvg+='<text x="14" y="270" fill="#087866" font-size="9" text-anchor="start">RH</text>';
+ cipherSvg+='<text x="14" y="302" fill="#c86300" font-size="9" text-anchor="start">LH</text>';
  for(const cm of cipherMarks){
-   const baseY=cm.h?274:308;
+   const baseY=cm.h?270:302;
    const shown=cm.ns.slice(0,3);
    shown.forEach((n,idx)=>{
      const deg=jianpuDegree[n.p%12],oct=Math.floor(n.p/12)-5;
      const ny=baseY+(shown.length>1?(idx-(shown.length-1)/2)*11:0);
-     cipherSvg+='<text x="'+cm.x.toFixed(1)+'" y="'+ny.toFixed(1)+'" fill="'+(cm.h?'#e6eeff':'#ffd6a3')+'">'+deg+'</text>';
-     if(oct>0)cipherSvg+='<circle cx="'+cm.x.toFixed(1)+'" cy="'+(ny-10).toFixed(1)+'" r="1.2" fill="'+(cm.h?'#b49bff':'#ffaa48')+'"/>';
-     if(oct<0)cipherSvg+='<circle cx="'+cm.x.toFixed(1)+'" cy="'+(ny+3.5).toFixed(1)+'" r="1.2" fill="'+(cm.h?'#b49bff':'#ffaa48')+'"/>';
+     cipherSvg+='<text x="'+cm.x.toFixed(1)+'" y="'+ny.toFixed(1)+'" fill="'+(cm.h?'#1b3545':'#8c4300')+'">'+deg+'</text>';
+     if(oct>0)cipherSvg+='<circle cx="'+cm.x.toFixed(1)+'" cy="'+(ny-10).toFixed(1)+'" r="1.2" fill="'+(cm.h?'#087866':'#c86300')+'"/>';
+     if(oct<0)cipherSvg+='<circle cx="'+cm.x.toFixed(1)+'" cy="'+(ny+3.5).toFixed(1)+'" r="1.2" fill="'+(cm.h?'#087866':'#c86300')+'"/>';
    });
  }
  cipherSvg+='</g>';
  svg.insertAdjacentHTML('beforeend',cipherSvg);
  points=[...new Map(points.map(p=>[p.b,p])).values()].sort((a,b)=>a.b-b.b);
  points.push({b:chunks.at(-1).bar.end,x});
- svg.insertAdjacentHTML('beforeend','<defs><filter id="beamGlow" x="-120%" y="-20%" width="340%" height="140%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g><rect x="-9" y="32" width="18" height="96" rx="6" fill="#9c7dff" opacity=".34" filter="url(#beamGlow)"/><rect x="-9" y="138" width="18" height="96" rx="6" fill="#ff942e" opacity=".38" filter="url(#beamGlow)"/><rect x="-9" y="256" width="18" height="24" rx="5" fill="#9c7dff" opacity=".30" filter="url(#beamGlow)"/><rect x="-9" y="290" width="18" height="32" rx="5" fill="#ff942e" opacity=".36" filter="url(#beamGlow)"/><path stroke="#b69eff" stroke-width="1.6" opacity=".75" d="M0 30v294"/></g>');
+ svg.insertAdjacentHTML('beforeend','<g><rect x="-10" y="34" width="20" height="280" rx="5" fill="#13cba0" opacity=".15"/><path stroke="#10af8b" stroke-width="2" d="M-10 34v280"/><path fill="#10af8b" d="M-16 27h12l-6 8z"/></g>');
  const bounds=svg.getBBox(),top=Math.min(0,bounds.y-5);
- svg.setAttribute('viewBox','0 '+top+' '+W+' '+(Math.max(338,bounds.y+bounds.height+6)-top));
+ svg.setAttribute('viewBox','0 '+top+' '+W+' '+(Math.max(330,bounds.y+bounds.height+5)-top));
  return {start,end:start+chunks.length,points,cursor:svg.lastChild,svg}
 }
 const canvas=$('piano'),ctx=canvas.getContext('2d'),layer=document.createElement('canvas'),pen=layer.getContext('2d');
@@ -657,33 +657,30 @@ function draw(t){
  if(signature!==keySignature){
  keySignature=signature;
  ctx.clearRect(0,0,W,H);
- if(!table){ctx.fillStyle=gradient(ctx,0,0,0,H,'#090d18','#05070e','#04060b');ctx.fillRect(0,0,W,H)}
- box(ctx,8,topY-6,W-16,7,2,'#5f1a2b');
+ if(!table){ctx.fillStyle=gradient(ctx,0,0,0,H,'#c7d7d4','#f8fbfa','#e8f1ef');ctx.fillRect(0,0,W,H)}
+ box(ctx,8,topY-5,W-16,6,1,'#963d52');
  for(let black of [false,true])for(let key of keys.slice(21)){
  if(key.black!==black||key.x<=left||key.x>=left+count)continue;
  let x=10+(key.x-left)*unit,h=kh*(black?.615:1),w=unit*(black?.612:1)-1.4,y=topY,hand=active.get(key.p),on=hand!=null,lit=live&&isDown(key.p)?'#ffaa33':colors[hand];
  let dep=on?Math.min(5,unit*.1):0,edge=black?6:8;
- ctx.save();ctx.translate(x,y);if(table)ctx.globalAlpha=on?.76:black?.68:.38;
- if(black){ctx.shadowColor='#000000cc';ctx.shadowBlur=8;ctx.shadowOffsetY=6}
- box(ctx,-w/2,0,w,h+edge,3,black?'#06080e':on?(hand?'#4b3499':'#a84b00'):'#7c8496');
+ ctx.save();ctx.translate(x,y);if(table)ctx.globalAlpha=on?.74:black?.62:.35;
+ if(black){ctx.shadowColor='#080819a0';ctx.shadowBlur=6;ctx.shadowOffsetY=5}
+ box(ctx,-w/2,0,w,h+edge,3,black?'#090a0f':on?(hand?'#2b60b8':'#b85400'):'#a3a4aa');
  ctx.shadowColor='transparent';
  let fill=on
    ?(hand&&!(live&&isDown(key.p))
-     ?gradient(ctx,0,0,0,h,'#d7ccff','#9c7dff','#6348d9')
-     :gradient(ctx,0,0,0,h,'#ffda8a','#ff962e','#d95b00'))
+     ?gradient(ctx,0,0,0,h,'#dceaff','#6ba6ff','#3a78dc')
+     :gradient(ctx,0,0,0,h,'#ffdf94','#ff9933','#e06600'))
    :black
-     ?gradient(ctx,-w/2,0,w/2,0,'#0f121c','#2e354a','#1e2332','#0b0d14')
-     :gradient(ctx,0,0,0,h,'#a3acbe','#eef2f9','#dde3ef');
+     ?gradient(ctx,-w/2,0,w/2,0,'#14151e','#343640','#272933','#111219')
+     :gradient(ctx,0,0,0,h,'#aaaab1','#f6f6f6','#fffef9');
  box(ctx,-w/2,0,w,h+dep,3,fill);
- if(black){box(ctx,-w*.36,3,w*.72,h-11+dep,2,on?'rgba(255,255,255,.22)':'rgba(255,255,255,.06)');box(ctx,-w*.41,h-5+dep,w*.82,3,1,on?'#ffffff99':'#454e66')}
- if(!black&&unit>13){
-   const label='C D EF G A B'[key.p%12]+(key.p%12===0||table||on?(Math.floor(key.p/12)-1):'');
-   if(table){ctx.globalAlpha=1;box(ctx,-Math.min(17,unit*.42),h-24,Math.min(34,unit*.84),21,5,on?'#ffaa33e6':'#0c1222cc')}
-   ctx.fillStyle=on?(table?'#140900':'#261000'):(table?'#dce6ff':'#687187');
-   ctx.font='600 '+clamp(unit*.31,9,13)+'px system-ui';ctx.textAlign='center';
-   ctx.fillText(label,0,h-8+dep);
+ if(black){box(ctx,-w*.41,h-5+dep,w*.82,3,1,on?'#ffffff88':'#52525e')}
+ if(!black&&(table||key.p%12===0||on)&&unit>14){
+ if(table){ctx.globalAlpha=1;box(ctx,-Math.min(17,unit*.42),h-24,Math.min(34,unit*.84),21,5,'#ffffffcd')}
+ ctx.fillStyle=on?'#161c30':'#7e8190';ctx.font='600 '+clamp(unit*.34,9,14)+'px system-ui';ctx.textAlign='center';ctx.fillText('C D EF G A B'[key.p%12]+(Math.floor(key.p/12)-1),0,h-8+dep)
  }
- if(on){ctx.shadowBlur=22;ctx.shadowColor=lit;box(ctx,-w*.46,1,w*.92,7,2,lit)}
+ if(on){ctx.shadowBlur=18;ctx.shadowColor=lit;box(ctx,-w*.45,2,w*.9,6,2,lit)}
  ctx.restore()
  }
  }
@@ -894,14 +891,16 @@ function poseAt(frames,t,active){
    const repeat=!!note && !!target && note!==target && note.p===target.p;
    const reboundPhase=repeat ? Math.sin(Math.PI*progress) : 0;
    const contact=!!held && reboundPhase<.05 && Math.abs(x-note.x)<.22 && Math.abs(black-q.black)<.2;
-   const lift=contact?0:Math.max(reboundPhase,Math.sin(progress*Math.PI)*Math.min(1,span*.36+.25));
+   // Expressive 3D lift arc: fingers visibly arch up during transfers, repeats, and pre-strike preparation!
+   const prepLift=target && !same && dt>0 ? Math.sin(clamp(1-(b.t-t)/.13,0,1)*Math.PI)*.42 : 0;
+   const lift=contact?0:Math.max(reboundPhase,Math.sin(progress*Math.PI)*Math.min(1,span*.42+.32),prepLift);
    const intent=mix(Number(q.assigned),Number(next.assigned),progress);
-   const approach=target && !same && dt>0 ? smoothStep(1-(b.t-t)/.048) : 0;
+   const approach=target && !same && dt>0 ? smoothStep(1-(b.t-t)/.052) : 0;
    const rebound=note && t>=note.u ? 1-smoothStep((t-note.u)/.065) : 0;
-   const press=contact ? 1 : playing ? Math.max(approach*.72,rebound*.82*(1-progress)) : 0;
+   const press=contact ? 1 : playing ? Math.max(approach*.74,rebound*.82*(1-progress)) : 0;
    return {x,black,contact,pitch:note?.p,keyX:note?.x,lift,intent,press};
  });
- return {center,tips,arch:flight?Math.min(.003,.02*Math.max(0,move*.0235-.065))*Math.sin(Math.PI*phase):0};
+ return {center,tips,arch:flight?Math.min(.012,.038*Math.max(0,move*.0235-.035))*Math.sin(Math.PI*phase):0};
 }
 
 function pairPoses(tracks,t,active){
@@ -970,27 +969,35 @@ function drawModels(poses){
  }
  ctx.clearRect(0,0,W,H);
  const markers=handEngine.draw(ctx,poses,{W,H,dpr,unit,left,topY,kh});
- for(const {x,y,h,f,contact} of markers){
+ for(const {x,y,kx,kz,h,f,contact,height} of markers){
    const r=clamp(unit*.20,4.7,11);
    ctx.save();
+   // Soft height-responsive 3D keybed shadow directly under each fingertip so vertical lift reads in 3D!
+   if(kx!=null&&kz!=null){
+     const elev=clamp((height||0)/.04,0,1);
+     const sr=clamp(unit*(.24+elev*.18),5,18);
+     const sg=ctx.createRadialGradient(kx,kz+2,0,kx,kz+2,sr);
+     sg.addColorStop(0,'rgba(12,24,42,'+(contact?.26:.18*(1-elev*.55)).toFixed(2)+')');
+     sg.addColorStop(1,'rgba(12,24,42,0)');
+     ctx.fillStyle=sg;
+     ctx.beginPath();ctx.ellipse(kx,kz+2,sr,sr*.62,0,0,Math.PI*2);ctx.fill();
+   }
    if(contact){
-     // Warm golden-amber fingertip illumination bloom matching the translucent glass hands!
-     const bloomR=clamp(unit*.78,16,38);
+     // Warm golden-amber fingertip illumination bloom matching the sculpted glass hands!
+     const bloomR=clamp(unit*.76,16,36);
      const g=ctx.createRadialGradient(x,y,0,x,y,bloomR);
-     g.addColorStop(0,'rgba(255,232,160,.95)');
-     g.addColorStop(.32,'rgba(255,154,46,.68)');
+     g.addColorStop(0,'rgba(255,232,160,.92)');
+     g.addColorStop(.35,'rgba(255,154,46,.62)');
      g.addColorStop(1,'rgba(255,110,18,0)');
-     ctx.globalCompositeOperation='lighter';
      ctx.fillStyle=g;
      ctx.beginPath();ctx.arc(x,y,bloomR,0,Math.PI*2);ctx.fill();
-     ctx.globalCompositeOperation='source-over';
    }
    if($('digits').checked){
      ctx.textAlign='center';
      ctx.font='700 '+clamp(r*1.28,10,14)+'px system-ui';
-     ctx.shadowColor=contact?'#ff8c1a':'rgba(6,12,24,.9)';
-     ctx.shadowBlur=contact?8:4;
-     ctx.fillStyle=contact?'#fff8e6':'rgba(232,244,255,.92)';
+     ctx.shadowColor=contact?'#b85400':'rgba(12,24,42,.85)';
+     ctx.shadowBlur=contact?6:4;
+     ctx.fillStyle=contact?'#fff8e6':'rgba(244,250,255,.95)';
      ctx.fillText(f+1,x,y+r*.42);
    }
    ctx.restore();

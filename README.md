@@ -2,13 +2,14 @@
 
 Play music, visualize realistic 3D hand movements, and play directly on your table or in the air using your webcam.
 
-**Current version: `v29`**
+**Current version: `v30`**
 
 ## Versions
 
 | Version | Tag | Highlights |
 | --- | --- | --- |
-| **v29** *(Current)* | `v29` | **Holographic X-ray glass 3D hands + Midnight Concert dark studio GUI + HD upright tracking**: custom Three.js Fresnel glass hand shader (see-through icy core, glowing frost-white rim, golden fingertip contact bloom, crisp floating digits); dark midnight grand staff with synchronized **RH / LH numbered notation (1–7)**, glowing violet/amber playhead, metallic pedals with electric cyan sustain glow, and dark concert piano keys; upgraded webcam tracking to native 16:9 HD `1280×720` with clean unmodified upright 180° flip, lower drop threshold (`0.40`), magnetic key-border hysteresis, and 2D curl-shortening assist. |
+| **v30** *(Current)* | `v30` | **Restored clean light background + true 3D oblique glass hands & pianist hand movement**: brought back the clean light Piano Studio theme, white sheet music, and classic piano backdrop (keeping RH/LH numbered notation and glowing cyan pedals); tilted the 3D hand camera to an oblique ~16° pianist-POV angle (with exact keybed alignment), restored rich 3D cylindrical glass shading + height-responsive fingertip shadows, and added natural 3D wrist roll, chord dip, forearm yaw, and higher arched finger strikes. |
+| **v29** | `v29` | Introduced translucent glass 3D hands, synchronized RH / LH numbered notation, glowing cyan pedals, and upgraded HD `1280×720` upright webcam tracking with magnetic key-border hysteresis. |
 | **v28** | `v28` | Restored clean direct GPU tracking, recalibrated responsive downward velocity tap thresholds, and added **Desk surface** mode (`Set surface`). |
 | **v27** | `v27` | Experimental upright contrast canvas and desk color scan (replaced in `v28` by clean direct GPU tracking + `Desk surface` calibration). |
 | **v26** | `v26` | Silent lifting/sideways hand movement (instant palm-lift & sideways-glide guard + physical downward fingertip check) and palm-assisted 2–5 key chord detection. |

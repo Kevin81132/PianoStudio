@@ -97,7 +97,7 @@ if __name__ == '__main__':
         db.execute('CREATE TABLE IF NOT EXISTS removed(id TEXT PRIMARY KEY)')
     with ThreadingHTTPServer(('127.0.0.1',8128),Player) as server:
         url = 'http://' + address + '/'
-        print('Piano Studio v29 is running at',url,flush=True)
+        print('Piano Studio v30 is running at',url,flush=True)
         print('Saved songs are in',database,flush=True)
         print('Keep this window open. Press Ctrl+C to stop.',flush=True)
         webbrowser.open(url)

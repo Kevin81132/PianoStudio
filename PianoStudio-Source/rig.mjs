@@ -102,10 +102,11 @@ async function makeRig(scene,encoded,h,sites) {
   model.traverse(obj=>{
     if(!obj.isMesh)return;
     obj.frustumCulled=false;
-    // Translucent holographic X-ray glass material: see-through icy slate core,
-    // luminous frost-white Fresnel silhouette rim, and subtle warm wrist/tendon highlight.
+    // Sculpted 3D translucent holographic glass material: keeps full 3D cylindrical
+    // lighting & specular depth so fingers look unmistakably 3D on the light background,
+    // with see-through sapphire-slate core and luminous frosted rim silhouette.
     const mat=new T.MeshPhongMaterial({
-      color:0x365578,specular:0xd8eeff,shininess:64,
+      color:0x4a76a3,specular:0xffffff,shininess:78,
       transparent:true,opacity:1,depthWrite:true,side:T.FrontSide
     });
     mat.onBeforeCompile=shader=>{
@@ -115,13 +116,15 @@ async function makeRig(scene,encoded,h,sites) {
         vec3 nView = normalize(normal);
         vec3 vView = normalize(vViewPosition);
         float ndotv = clamp(abs(dot(nView, vView)), 0.0, 1.0);
-        float rim = pow(1.0 - ndotv, 1.95);
-        float edgeGlow = pow(1.0 - ndotv, 3.6);
-        vec3 coreCol = vec3(0.20, 0.34, 0.50);
-        vec3 rimCol = vec3(0.84, 0.94, 1.00);
-        vec3 warmTrace = vec3(1.00, 0.58, 0.22) * edgeGlow * 0.22;
-        vec3 glass = mix(coreCol, rimCol, rim) + warmTrace + outgoingLight * 0.26;
-        float alpha = clamp(0.20 + 0.76 * rim + 0.10 * edgeGlow, 0.20, 0.95);
+        float rim = pow(1.0 - ndotv, 2.05);
+        float edgeGlow = pow(1.0 - ndotv, 3.8);
+        vec3 coreTint = vec3(0.24, 0.42, 0.62);
+        vec3 rimCol = vec3(0.88, 0.96, 1.00);
+        vec3 warmTrace = vec3(1.00, 0.58, 0.20) * edgeGlow * 0.24;
+        // Blend rich 3D Phong lighting with translucent glass core and frosty rim!
+        vec3 shaded = outgoingLight * 0.72 + coreTint * 0.30;
+        vec3 glass = mix(shaded, rimCol, rim * 0.78) + warmTrace;
+        float alpha = clamp(0.32 + 0.62 * rim + 0.14 * clamp(length(outgoingLight), 0.0, 1.0) * 0.25, 0.30, 0.94);
         gl_FragColor = vec4(glass, alpha);`
       );
     };
@@ -132,17 +135,23 @@ async function makeRig(scene,encoded,h,sites) {
 
 export async function setup(assets){
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:false});
+ // Oblique ~16° pianist-POV orthographic camera: shows genuine 3D finger arches,
+ // raised knuckles, and visible vertical lift/strike motion while keeping the y=0
+ // keybed plane 100% pixel-aligned with every piano key!
+ const tilt=0.28, cosT=Math.cos(tilt), sinT=Math.sin(tilt);
  const camera=new T.OrthographicCamera(0,1,0,-1,.01,4);
- camera.position.set(0,1,0);
+ camera.position.set(0,cosT,sinT);
  camera.up.set(0,0,-1);
  camera.lookAt(0,0,0);
  const scene=new T.Scene();
- scene.add(new T.HemisphereLight(0xdceeff,0x1a2740,1.4));
- const key=new T.DirectionalLight(0xeef6ff,1.9);
- key.position.set(-.5,.95,-.55);
- const rim=new T.DirectionalLight(0x88ccff,1.5);
- rim.position.set(1,.3,.4);
- scene.add(key,rim);
+ scene.add(new T.HemisphereLight(0xeef6ff,0x1f3352,1.25));
+ const key=new T.DirectionalLight(0xffffff,2.25);
+ key.position.set(-.55,1.1,-.45);
+ const rim=new T.DirectionalLight(0x9ed8ff,1.65);
+ rim.position.set(1.0,.35,.55);
+ const bounce=new T.DirectionalLight(0xffb86c,.45);
+ bounce.position.set(0,-.4,.6);
+ scene.add(key,rim,bounce);
  const hands=await Promise.all(assets.map((asset,h)=>makeRig(scene,asset.data,h,asset.sites)));
  const profiles=[null,null];
  function fit(h,p){
@@ -184,10 +193,10 @@ export async function setup(assets){
    const size=[W,H,dpr,unit].join('/');
    const px=unit/pitch;
    if(lastSize!==size){
-     renderer.setPixelRatio(Math.min(1.15,dpr));
+     renderer.setPixelRatio(Math.min(1.5,dpr));
      renderer.setSize(W,H,false);
      camera.right=W/px;
-     camera.bottom=-H/px;
+     camera.bottom=-(H/px)*cosT;
      camera.updateProjectionMatrix();
      lastSize=size;
    }
@@ -196,26 +205,40 @@ export async function setup(assets){
      const pose=poses[h];
      model.visible=!!pose;
      if(!pose)return;
-     // Choose a wrist depth that lets every assigned pad reach the front
-     // of its key. A black key is higher and farther into the keyboard.
+     // Natural 3D pianist posture: arched wrist dome, subtle pronation/supination roll
+     // toward active fingers, gentle chord weight dip, and forearm lean toward center.
+     const dir=h?1:-1;
+     let pressSum=0,biasSum=0,weightSum=0;
+     pose.tips.forEach((tip,f)=>{
+       const w=tip.contact?1.4:tip.press*.8+.15;
+       pressSum+=tip.press;
+       biasSum+=((tip.x-pose.center)*dir)*w;
+       weightSum+=w;
+     });
+     const avgPress=pressSum/5;
+     const roll=limit(-(biasSum/Math.max(1,weightSum))*dir*.055,-.18,.18);
+     const pitchDip=limit((avgPress-.2)*.14,-.06,.11);
+     const yaw=limit(((h?34:18)-pose.center)*.008,-.14,.14);
      const x0=10+(pose.center-left)*unit;
-     wrist.position.set(x0/px,.044+(pose.arch||0),0);
+     wrist.position.set(x0/px,.050+(pose.arch||0)-avgPress*.007,0);
+     wrist.rotation.set(pitchDip,yaw,roll);
      model.updateMatrixWorld(true);
      const targets=chains.map((chain,f)=>{
        const tip=pose.tips[f];
        const root=chain.bones[0].getWorldPosition(vec());
-       const x= (10+(tip.x-left)*unit)/px;
-       const height=chain.radius+.012*tip.black+.017*(1-tip.press)+.010*tip.lift;
+       const x=(10+(tip.x-left)*unit)/px;
+       // Higher arched 3D hover & expressive lift arcs so vertical finger strokes pop in 3D!
+       const height=chain.radius+.013*tip.black+.025*(1-tip.press)+.020*tip.lift;
        const horizontal=x-root.x;
        const lateralSq=horizontal**2+(height-root.y)**2;
        const maxForward=Math.sqrt(Math.max(.00016,chain.total**2-lateralSq));
-       const minForward=Math.sqrt(Math.max(.00010,(chain.total*(f===0 ? .767 : .56))**2-lateralSq));
+       const minForward=Math.sqrt(Math.max(.00010,(chain.total*(f===0 ? .767 : .54))**2-lateralSq));
        const keyDepth=Math.max(.71,(WHITE_TIP_Y[f+1]-PIANO_KEYS_Y)/PIANO_WHITE_KEY_H);
        const blackDepth=.615*(BLACK_TIP_Y[f+1]-PIANO_KEYS_Y)/PIANO_BLACK_KEY_H;
        const y=(topY+kh*(keyDepth+(blackDepth-keyDepth)*tip.black)+tip.press*Math.min(5,unit*.1))/px;
        return {root,x,height,y,maxForward,minForward,tip};
      });
-     let z=(topY+kh*.77)/px+.137;
+     let z=(topY+kh*.77)/px+.134;
      for (const q of targets) {
        const bound=q.y-q.root.z+q.maxForward-.001;
        z=Math.min(z,bound+.038*(1-q.tip.intent));
@@ -227,10 +250,12 @@ export async function setup(assets){
        const base=z+root.z;
        const depth=limit(y,base-maxForward+.0002,base-targets[f].minForward);
        const actual=pointFinger(chain,vec(x,height,depth));
-       const ax=actual.x*px, ay=actual.z*px;
-       const on=tip.contact && Math.abs(actual.y-chain.radius-.012*tip.black)<.002 && Math.abs(ax-x*px)<unit*.23 &&
-        (tip.black>.5 ? ay<topY+kh*.615 : ay>topY+kh*.615 && ay<topY+kh+6);
-       marks.push({x:ax,y:ay,h,f,contact:on,p:tip.pitch,height:actual.y-chain.radius});
+       const kx=actual.x*px, kz=actual.z*px;
+       const ndc=actual.clone().project(camera);
+       const ax=(ndc.x*.5+.5)*W, ay=(.5-ndc.y*.5)*H;
+       const on=tip.contact && Math.abs(actual.y-chain.radius-.013*tip.black)<.0025 && Math.abs(kx-x*px)<unit*.23 &&
+        (tip.black>.5 ? kz<topY+kh*.615 : kz>topY+kh*.615 && kz<topY+kh+6);
+       marks.push({x:ax,y:ay,kx,kz,h,f,contact:on,p:tip.pitch,height:actual.y-chain.radius});
      });
    });
    if(measureOnly)return marks;
@@ -243,12 +268,13 @@ export async function setup(assets){
    try{
      renderer.setPixelRatio(1);
      renderer.setSize(230,256,false);
-     camera.right=.216;camera.bottom=-.24;camera.updateProjectionMatrix();
+     camera.right=.216;camera.bottom=-.24*cosT;camera.updateProjectionMatrix();
      hands.forEach((v,i)=>v.model.visible=i===h);
      const {model,wrist,chains}=hands[h];
      [saved,draft].forEach((p,i)=>{
        fit(h,p);
        wrist.position.set(.108,.045,.211);
+       wrist.rotation.set(0,0,0);
        model.updateMatrixWorld(true);
        chains.forEach((chain,f)=>{
          const root=chain.bones[0].getWorldPosition(vec());
