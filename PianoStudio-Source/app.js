@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id), clamp=(n,l,h)=>Math.max(l,Math.min(n,h)
 function after(arr,t,key='t'){let l=0,h=arr.length;while(l<h){let m=(l+h)>>1;if(arr[m][key]<=t)l=m+1;else h=m}return l}
 let timer,live=false,repeating=false;
 function notify(s){$('msg').textContent=s;$('msg').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('msg').hidden=true,5500)}
-const keys=[],colors=['#67a6ff','#50d5b9'];let whites=0;
+const keys=[],colors=['#ff962e','#9c7dff'];let whites=0;
 for(let p=21;p<=108;p++){let black=[1,3,6,8,10].includes(p%12);keys[p]={p,black,x:black?whites:whites++ +.5}}
 const presets=['Ode to Joy','Twinkle, Twinkle, Little Star','Jingle Bells'];
 function preset(id){
@@ -545,14 +545,16 @@ function engrave(start,paper){
  chunks.push({bar,parts,width});total+=width
  }
  W=Math.max(total,W);paper.replaceChildren();
- let renderer=new V.Renderer(paper,V.Renderer.Backends.SVG);renderer.resize(W,260);
+ let renderer=new V.Renderer(paper,V.Renderer.Backends.SVG);renderer.resize(W,338);
  let ctx=renderer.getContext(),svg=paper.firstChild;
- svg.setAttribute('viewBox','0 0 '+W+' 260');ctx.setFillStyle('#242837').setStrokeStyle('#242837');
+ svg.setAttribute('viewBox','0 0 '+W+' 338');ctx.setFillStyle('#edf3ff').setStrokeStyle('#edf3ff');
  let x=25,points=[],prev=[null,null];
+ const jianpuDegree=['1','#1','2','#2','3','4','#4','5','#5','6','#6','7'];
+ const cipherMarks=[];
  for(let [k,{bar,parts,width}] of chunks.entries()){
  let bw=(W-45)*width/total,staves=[],voices=[],beams=[],marks=[],ties=[];
  for(let h of [1,0]){
- let clef=h?'treble':'bass',stave=new V.Stave(x,h?18:130,bw);
+ let clef=h?'treble':'bass',stave=new V.Stave(x,h?18:124,bw);
  if(!k)stave.addClef(clef);
  if(!k||bar.n!==chunks[k-1].bar.n||bar.d!==chunks[k-1].bar.d)stave.addTimeSignature(bar.n+'/'+bar.d);
  stave.setContext(ctx).draw();staves.push(stave);
@@ -578,24 +580,43 @@ function engrave(start,paper){
  for(const m of marks){
    const noteX=m.tick.getAbsoluteX()+5;
    points.push({b:m.b,x:noteX});
+   if(m.ns.length)cipherMarks.push({x:noteX,h:m.h,ns:m.ns});
    if($('digits').checked && m.ns.length===1 && m.ns[0].f!=null && m.ns[0].b>=m.b-.12 && m.ns[0].b<m.b+.13){
-     const y=m.h ? Math.min(42,m.tick.getYs()[0]-43) : Math.max(230,m.tick.getYs()[0]+44);
+     const y=m.h ? Math.min(40,m.tick.getYs()[0]-42) : Math.max(222,m.tick.getYs()[0]+42);
      ctx.save();
-     ctx.setFont('Arial',10,'bold').setFillStyle(m.h?'#087866':'#275da6');
+     ctx.setFont('Arial',10,'bold').setFillStyle(m.h?'#b49bff':'#ffaa48');
      ctx.fillText(String(m.ns[0].f+1),noteX-3,y);
      ctx.restore();
    }
  }
  if(!k)new V.StaveConnector(...staves).setType(V.StaveConnector.type.BRACE).setContext(ctx).draw();
  new V.StaveConnector(...staves).setType(V.StaveConnector.type.SINGLE_LEFT).setContext(ctx).draw();
- ctx.save();ctx.setFont('Arial',10,'bold').setFillStyle('#81848e');ctx.fillText(String(start+k+1),x+3,24);ctx.restore();
+ ctx.save();ctx.setFont('Arial',10,'bold').setFillStyle('#7486ad');ctx.fillText(String(start+k+1),x+3,24);ctx.restore();
  x+=bw
  }
+ // Synchronized RH / LH numbered cipher notation (Jianpu 1-7) strip below grand staff
+ let cipherSvg='<g font-family="system-ui,sans-serif" font-size="11" font-weight="600" text-anchor="middle">';
+ cipherSvg+='<line x1="20" y1="248" x2="'+(W-20)+'" y2="248" stroke="#223052" stroke-width="1"/>';
+ cipherSvg+='<text x="14" y="274" fill="#9fb2dc" font-size="9" text-anchor="start">RH</text>';
+ cipherSvg+='<text x="14" y="308" fill="#ffb057" font-size="9" text-anchor="start">LH</text>';
+ for(const cm of cipherMarks){
+   const baseY=cm.h?274:308;
+   const shown=cm.ns.slice(0,3);
+   shown.forEach((n,idx)=>{
+     const deg=jianpuDegree[n.p%12],oct=Math.floor(n.p/12)-5;
+     const ny=baseY+(shown.length>1?(idx-(shown.length-1)/2)*11:0);
+     cipherSvg+='<text x="'+cm.x.toFixed(1)+'" y="'+ny.toFixed(1)+'" fill="'+(cm.h?'#e6eeff':'#ffd6a3')+'">'+deg+'</text>';
+     if(oct>0)cipherSvg+='<circle cx="'+cm.x.toFixed(1)+'" cy="'+(ny-10).toFixed(1)+'" r="1.2" fill="'+(cm.h?'#b49bff':'#ffaa48')+'"/>';
+     if(oct<0)cipherSvg+='<circle cx="'+cm.x.toFixed(1)+'" cy="'+(ny+3.5).toFixed(1)+'" r="1.2" fill="'+(cm.h?'#b49bff':'#ffaa48')+'"/>';
+   });
+ }
+ cipherSvg+='</g>';
+ svg.insertAdjacentHTML('beforeend',cipherSvg);
  points=[...new Map(points.map(p=>[p.b,p])).values()].sort((a,b)=>a.b-b.b);
  points.push({b:chunks.at(-1).bar.end,x});
- svg.insertAdjacentHTML('beforeend','<g><rect x="-10" y="34" width="20" height="203" rx="5" fill="#13cba0" opacity=".17"/><path stroke="#10af8b" stroke-width="2" d="M-10 34v203"/><path fill="#10af8b" d="M-16 27h12l-6 8z"/></g>');
+ svg.insertAdjacentHTML('beforeend','<defs><filter id="beamGlow" x="-120%" y="-20%" width="340%" height="140%"><feGaussianBlur stdDeviation="5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><g><rect x="-9" y="32" width="18" height="96" rx="6" fill="#9c7dff" opacity=".34" filter="url(#beamGlow)"/><rect x="-9" y="138" width="18" height="96" rx="6" fill="#ff942e" opacity=".38" filter="url(#beamGlow)"/><rect x="-9" y="256" width="18" height="24" rx="5" fill="#9c7dff" opacity=".30" filter="url(#beamGlow)"/><rect x="-9" y="290" width="18" height="32" rx="5" fill="#ff942e" opacity=".36" filter="url(#beamGlow)"/><path stroke="#b69eff" stroke-width="1.6" opacity=".75" d="M0 30v294"/></g>');
  const bounds=svg.getBBox(),top=Math.min(0,bounds.y-5);
- svg.setAttribute('viewBox','0 '+top+' '+W+' '+(Math.max(260,bounds.y+bounds.height+5)-top));
+ svg.setAttribute('viewBox','0 '+top+' '+W+' '+(Math.max(338,bounds.y+bounds.height+6)-top));
  return {start,end:start+chunks.length,points,cursor:svg.lastChild,svg}
 }
 const canvas=$('piano'),ctx=canvas.getContext('2d'),layer=document.createElement('canvas'),pen=layer.getContext('2d');
@@ -636,24 +657,33 @@ function draw(t){
  if(signature!==keySignature){
  keySignature=signature;
  ctx.clearRect(0,0,W,H);
- if(!table){ctx.fillStyle=gradient(ctx,0,0,0,H,'#c7d7d4','#f8fbfa','#e8f1ef');ctx.fillRect(0,0,W,H)}
- box(ctx,8,topY-5,W-16,6,1,'#963d52');
+ if(!table){ctx.fillStyle=gradient(ctx,0,0,0,H,'#090d18','#05070e','#04060b');ctx.fillRect(0,0,W,H)}
+ box(ctx,8,topY-6,W-16,7,2,'#5f1a2b');
  for(let black of [false,true])for(let key of keys.slice(21)){
  if(key.black!==black||key.x<=left||key.x>=left+count)continue;
- let x=10+(key.x-left)*unit,h=kh*(black?.615:1),w=unit*(black?.612:1)-1.4,y=topY,hand=active.get(key.p),on=hand!=null,lit=live&&isDown(key.p)?'#ffbb5a':colors[hand];
+ let x=10+(key.x-left)*unit,h=kh*(black?.615:1),w=unit*(black?.612:1)-1.4,y=topY,hand=active.get(key.p),on=hand!=null,lit=live&&isDown(key.p)?'#ffaa33':colors[hand];
  let dep=on?Math.min(5,unit*.1):0,edge=black?6:8;
- ctx.save();ctx.translate(x,y);if(table)ctx.globalAlpha=on?.72:black?.62:.35;
- if(black){ctx.shadowColor='#080819a0';ctx.shadowBlur=6;ctx.shadowOffsetY=5}
- box(ctx,-w/2,0,w,h+edge,3,black?'#090a0f':on?hand?'#138b7a':'#3873b1':'#a3a4aa');
+ ctx.save();ctx.translate(x,y);if(table)ctx.globalAlpha=on?.76:black?.68:.38;
+ if(black){ctx.shadowColor='#000000cc';ctx.shadowBlur=8;ctx.shadowOffsetY=6}
+ box(ctx,-w/2,0,w,h+edge,3,black?'#06080e':on?(hand?'#4b3499':'#a84b00'):'#7c8496');
  ctx.shadowColor='transparent';
- let fill=on?gradient(ctx,0,0,0,h,'#ffffff',lit,lit):black?gradient(ctx,-w/2,0,w/2,0,'#14151e','#343640','#272933','#111219'):gradient(ctx,0,0,0,h,'#aaaab1','#f6f6f6','#fffef9');
+ let fill=on
+   ?(hand&&!(live&&isDown(key.p))
+     ?gradient(ctx,0,0,0,h,'#d7ccff','#9c7dff','#6348d9')
+     :gradient(ctx,0,0,0,h,'#ffda8a','#ff962e','#d95b00'))
+   :black
+     ?gradient(ctx,-w/2,0,w/2,0,'#0f121c','#2e354a','#1e2332','#0b0d14')
+     :gradient(ctx,0,0,0,h,'#a3acbe','#eef2f9','#dde3ef');
  box(ctx,-w/2,0,w,h+dep,3,fill);
- if(black){box(ctx,-w*.41,h-5+dep,w*.82,3,1,on?'#ffffff88':'#52525e')}
- if(!black&&(table||key.p%12===0||on)&&unit>14){
- if(table){ctx.globalAlpha=1;box(ctx,-Math.min(17,unit*.42),h-24,Math.min(34,unit*.84),21,5,'#ffffffcd')}
- ctx.fillStyle=on?'#161c30':'#7e8190';ctx.font='600 '+clamp(unit*.34,9,14)+'px system-ui';ctx.textAlign='center';ctx.fillText('C D EF G A B'[key.p%12]+(Math.floor(key.p/12)-1),0,h-8+dep)
+ if(black){box(ctx,-w*.36,3,w*.72,h-11+dep,2,on?'rgba(255,255,255,.22)':'rgba(255,255,255,.06)');box(ctx,-w*.41,h-5+dep,w*.82,3,1,on?'#ffffff99':'#454e66')}
+ if(!black&&unit>13){
+   const label='C D EF G A B'[key.p%12]+(key.p%12===0||table||on?(Math.floor(key.p/12)-1):'');
+   if(table){ctx.globalAlpha=1;box(ctx,-Math.min(17,unit*.42),h-24,Math.min(34,unit*.84),21,5,on?'#ffaa33e6':'#0c1222cc')}
+   ctx.fillStyle=on?(table?'#140900':'#261000'):(table?'#dce6ff':'#687187');
+   ctx.font='600 '+clamp(unit*.31,9,13)+'px system-ui';ctx.textAlign='center';
+   ctx.fillText(label,0,h-8+dep);
  }
- if(on){ctx.shadowBlur=18;ctx.shadowColor=lit;box(ctx,-w*.45,2,w*.9,6,2,lit)}
+ if(on){ctx.shadowBlur=22;ctx.shadowColor=lit;box(ctx,-w*.46,1,w*.92,7,2,lit)}
  ctx.restore()
  }
  }
@@ -911,7 +941,7 @@ function mountHands(engine){
     layer.style.cssText='position:absolute;inset:0;pointer-events:none;width:100%;height:100%';
     $('stage').appendChild(layer);
   }
-  surface.style.opacity=String(StudioHands.opacity);
+  surface.style.opacity='0.96';
   surface.style.maskImage='linear-gradient(to bottom,black 0%,black var(--armStart),transparent var(--armEnd))';
   
   surface.addEventListener('webglcontextlost',event=>{
@@ -941,19 +971,27 @@ function drawModels(poses){
  ctx.clearRect(0,0,W,H);
  const markers=handEngine.draw(ctx,poses,{W,H,dpr,unit,left,topY,kh});
  for(const {x,y,h,f,contact} of markers){
-   const r=clamp(unit*.209,4.7,11);
+   const r=clamp(unit*.20,4.7,11);
    ctx.save();
    if(contact){
-     ctx.shadowColor=colors[h];ctx.shadowBlur=10;
-     ctx.lineWidth=2;ctx.strokeStyle='#ffffff';
-     ctx.beginPath();ctx.arc(x,y,r+2,0,Math.PI*2);ctx.stroke();
+     // Warm golden-amber fingertip illumination bloom matching the translucent glass hands!
+     const bloomR=clamp(unit*.78,16,38);
+     const g=ctx.createRadialGradient(x,y,0,x,y,bloomR);
+     g.addColorStop(0,'rgba(255,232,160,.95)');
+     g.addColorStop(.32,'rgba(255,154,46,.68)');
+     g.addColorStop(1,'rgba(255,110,18,0)');
+     ctx.globalCompositeOperation='lighter';
+     ctx.fillStyle=g;
+     ctx.beginPath();ctx.arc(x,y,bloomR,0,Math.PI*2);ctx.fill();
+     ctx.globalCompositeOperation='source-over';
    }
    if($('digits').checked){
-     ctx.fillStyle=contact?colors[h]:'#15182ac9';
-     ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
-     ctx.fillStyle=contact?'#101322':colors[h];
-     ctx.textAlign='center';ctx.font='bold '+r*1.38+'px system-ui';
-     ctx.fillText(f+1,x,y+r*.49);
+     ctx.textAlign='center';
+     ctx.font='700 '+clamp(r*1.28,10,14)+'px system-ui';
+     ctx.shadowColor=contact?'#ff8c1a':'rgba(6,12,24,.9)';
+     ctx.shadowBlur=contact?8:4;
+     ctx.fillStyle=contact?'#fff8e6':'rgba(232,244,255,.92)';
+     ctx.fillText(f+1,x,y+r*.42);
    }
    ctx.restore();
  }
@@ -986,9 +1024,7 @@ function paintHand(h,pose){
  const lean=clamp((keys[h?65:48].x-center)*dir*.055,-.48,.48);
  const wrist=lean+.02;
  const palmShift=lean*.24+.175;
- const skin = h
-   ? ['#5b448d','#aa8fe3','#f4e3ff','#c6a9f3','#6a529f']
-   : ['#305e8c','#76b9e8','#e0f9ff','#a2d7f4','#346fa4'];
+ const skin = ['#233955','#497099','#cde8ff','#7ba5cc','#2a4566'];
  const labels=[];
  const roots=[-1.37,-1.13,-.34,.45,1.20];
  const widths=[.78,.709,.735,.697,.6];
@@ -1328,7 +1364,7 @@ async function toggle(){
  try{await init();if(live)return;sync(pos>=song.duration?0:pos,true)}catch(e){notify('Audio unavailable. '+e.message)}finally{pending=false}
 }
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
-for(let i=0;i<3;i++)$('pedals').insertAdjacentHTML('beforeend','<g transform="translate('+(52+i*48)+' 39)"><ellipse rx="15" ry="7" fill="#060911"/><g id="foot'+i+'"><path d="M-6 2h12l7 48q1 14-13 14t-13-14z" fill="#603e20" stroke="#432e22" stroke-width="2"/><path d="M-6 1h12l7 46q1 13-13 13t-13-13z" fill="url(#gold)"/></g><circle cy="72" r="4" fill="#d2cfc8"/></g>');
+for(let i=0;i<3;i++)$('pedals').insertAdjacentHTML('beforeend','<g transform="translate('+(52+i*48)+' 39)"><ellipse rx="15" ry="6" fill="#050810"/><g id="foot'+i+'"><path d="M-5 2h10l7 46q1 14-12 14t-12-14z" fill="#3a2915" stroke="#24190c" stroke-width="1.8"/><path class="pedalFace" d="M-5 1h10l7 44q1 13-12 13t-12-13z" fill="url(#gold)"/></g><circle cy="72" r="3.6" fill="#36466b"/></g>');
 let pedalState='';
 function render(){
  let t=position();
@@ -1347,7 +1383,12 @@ function render(){
  let state=pedals.join(' + ')||'Released';
  if(pedalState!==state){
  pedalState=$('pedtext').textContent=state;
- for(let i=0;i<3;i++){let el=$('foot'+i),on=song.down(i,t);el.setAttribute('transform',on?'scale(1 .78)':'scale(1 1)');el.nextElementSibling.setAttribute('fill',on?'#09b898':'#d2cfc8')}
+ for(let i=0;i<3;i++){
+   let el=$('foot'+i),on=song.down(i,t),face=el.querySelector('.pedalFace');
+   el.setAttribute('transform',on?'scale(1 .82)':'scale(1 1)');
+   if(face){face.setAttribute('fill',on?'url(#pedalCyan)':'url(#gold)');face.setAttribute('filter',on?'url(#cyanGlow)':'')}
+   el.nextElementSibling.setAttribute('fill',on?'#38f3ff':'#36466b');
+ }
  }
  draw(t);
  try{score(t)}catch(e){if(!page){console.warn(e);$('paper').textContent='This measure cannot be typeset.';page={start:after(song.bars,song.beat(t),'b')-1,end:after(song.bars,song.beat(t),'b'),points:[{b:0,x:0},{b:1,x:1}],cursor:$('paper')}}}
@@ -1822,12 +1863,26 @@ function smoothModel(tr,rawPoints,dt){
    return {x:euroStep(fl[0],p.x,dt),y:euroStep(fl[1],p.y,dt)};
  });
 }
-function describeHand(points,sideLabel='',tr=null){
- const aspect=feed.videoHeight/feed.videoWidth||.75;
- // Physical gravity points along +rawY for every right-side-up camera (including Front 180°),
- // and only flips if the camera itself is physically upside-down ('vertical').
+// Clean unmodified upright canvas (used only when flipY is true so MediaPipe always
+// sees natural right-side-up hands with zero filters or distortion).
+const flipCanvas=document.createElement('canvas'),flipCtx=flipCanvas.getContext('2d');
+function trackerSource(){
+ if(!flipY)return {src:feed,upright:false};
+ const vw=feed.videoWidth||1280,vh=feed.videoHeight||720;
+ const fw=Math.min(640,vw),fh=Math.round(fw*vh/vw);
+ if(flipCanvas.width!==fw||flipCanvas.height!==fh){flipCanvas.width=fw;flipCanvas.height=fh}
+ flipCtx.setTransform(flipX?-1:1,0,0,-1,flipX?fw:0,fh);
+ flipCtx.drawImage(feed,0,0,fw,fh);
+ return {src:flipCanvas,upright:true};
+}
+function describeHand(points,sideLabel='',tr=null,upright=false){
+ const aspect=feed.videoHeight/feed.videoWidth||.5625;
  const gravSign=$('orientation')?.value==='vertical'?-1:1;
- const rxy=points.map(p=>[p.x,p.y*aspect*gravSign]);
+ const dispX=p=>(upright?p.x:(flipX?1-p.x:p.x));
+ const dispY=p=>(upright?p.y:(flipY?1-p.y:p.y));
+ const physX=p=>(upright?(flipX?1-p.x:p.x):p.x);
+ const rawYOf=p=>(upright?(flipY?1-p.y:p.y):p.y);
+ const rxy=points.map(p=>[physX(p),rawYOf(p)*aspect*gravSign]);
  const palmIdx=[0,5,9,13,17];
  const palmX=palmIdx.reduce((s,k)=>s+rxy[k][0],0)/5;
  const palmY=palmIdx.reduce((s,k)=>s+rxy[k][1],0)/5;
@@ -1835,26 +1890,31 @@ function describeHand(points,sideLabel='',tr=null){
  const size=tr?(tr.spanSmooth=tr.spanSmooth?mix(tr.spanSmooth,rawSpan,.05):rawSpan):rawSpan;
  const fingers=taps.map((f,i)=>{
    if(i===0){
-     const padX=mix(points[4].x,points[3].x,.22);
-     const padY=mix(points[4].y,points[3].y,.22);
-     const padRY=padY*aspect*gravSign;
-     const relX=(padX-palmX)/size;
-     const relY=((padRY-palmY)*.65+(padRY-rxy[2][1])*.35)/size;
-     return {x:videoX(padX),y:videoY(padY),v:[relX,relY],abs:[padX/size,padRY/size],rawY:padY*gravSign};
+     const padUX=mix(dispX(points[4]),dispX(points[3]),.22);
+     const padUY=mix(dispY(points[4]),dispY(points[3]),.22);
+     const padPX=mix(rxy[4][0],rxy[3][0],.22);
+     const padPY=mix(rxy[4][1],rxy[3][1],.22);
+     const padRawY=mix(rawYOf(points[4]),rawYOf(points[3]),.22)*gravSign;
+     const relX=(padPX-palmX)/size;
+     const relY=((padPY-palmY)*.65+(padPY-rxy[2][1])*.35)/size;
+     return {x:padUX*W,y:padUY*H,v:[relX,relY],abs:[padPX/size,padPY/size],rawY:padRawY};
    }
-   const tip=rxy[f];
+   const tip=rxy[f],mcp=rxy[f-3];
+   // Gentle 2D tip-to-knuckle shortening assist catches foreshortened downward taps cleanly.
+   const reach=Math.hypot(tip[0]-mcp[0],tip[1]-mcp[1])/size;
    return {
-     x:videoX(points[f].x),
-     y:videoY(points[f].y),
-     v:[(tip[0]-palmX)/size,(tip[1]-palmY)/size],
+     x:dispX(points[f])*W,
+     y:dispY(points[f])*H,
+     v:[(tip[0]-palmX)/size,(tip[1]-palmY)/size-reach*.22],
      abs:[tip[0]/size,tip[1]/size],
-     rawY:points[f].y*gravSign
+     rawY:rawYOf(points[f])*gravSign
    };
  });
- const sx5=flipX?1-points[5].x:points[5].x,sx17=flipX?1-points[17].x:points[17].x;
+ const sx5=dispX(points[5]),sx17=dispX(points[17]);
  const side=sideLabel==='Left'?0:sideLabel==='Right'?1:(sx5<sx17?1:0);
- const wristClipped=points[0].y<.04||points[0].y>.96||points[0].x<.03||points[0].x>.97;
- return {x:points[9].x,y:points[9].y,palmX,palmY,fingers,side,sideLabel,size,wristClipped};
+ const wx=dispX(points[0]),wy=dispY(points[0]);
+ const wristClipped=wy<.04||wy>.96||wx<.03||wx>.97;
+ return {x:dispX(points[9]),y:dispY(points[9]),palmX,palmY,fingers,side,sideLabel,size,wristClipped};
 }
 function calibrationText(){
  if(cal||surfaceScan)return;
@@ -1951,12 +2011,24 @@ if($('tapMode'))$('tapMode').onchange=()=>{
  calibrationText();
  try{localStorage.setItem('studioTapMode',$('tapMode').value)}catch{}
 };
-function cameraHit(x,y,strict=false,isThumb=false){
+function cameraHit(x,y,strict=false,isThumb=false,prevKey=undefined){
  const edgeTop=strict?0:Math.min(26,kh*.10);
  const edgeBottom=strict?0:(isThumb?Math.min(44,kh*.18):Math.min(26,kh*.10));
  const edgeX=strict?0:Math.min(18,unit*.28);
  if(y<topY-edgeTop||y>topY+kh+edgeBottom||x<10-edgeX||x>W-10+edgeX)return undefined;
- return hit(clamp(x,10,W-10),clamp(y,topY,topY+kh));
+ const cx=clamp(x,10,W-10),cy=clamp(y,topY,topY+kh);
+ const fresh=hit(cx,cy);
+ // Magnetic key-border hysteresis (±14% of key width) prevents flickering between adjacent keys.
+ if(!strict&&prevKey!=null&&fresh&&fresh!==prevKey&&keys[prevKey]){
+   const pk=keys[prevKey],u=(cx-10)/unit+left;
+   if(pk.black){
+     if(cy<topY+.65*kh&&Math.abs(pk.x-u)<.365)return prevKey;
+   }else{
+     const onBlack=keys[fresh]?.black;
+     if(!onBlack&&Math.abs(pk.x-u)<.62)return prevKey;
+   }
+ }
+ return fresh;
 }
 function tapStatus(message){
  if(message!==lastHint||$('camNote').textContent!==message)$('camNote').textContent=message;
@@ -2216,7 +2288,7 @@ function checkSurfaceFinger(f,id,p,rawY,now,x,y){
  if(f.surfDown)f.surfX??=x;else f.surfX=undefined;
 }
 
-function trackHands(points,now=performance.now(),worlds=[],sides=[]){
+function trackHands(points,now=performance.now(),worlds=[],sides=[],upright=false){
  flowCount++;
  if(!flowStart)flowStart=now;
  if(now-flowStart>=1100){
@@ -2249,7 +2321,7 @@ function trackHands(points,now=performance.now(),worlds=[],sides=[]){
    const dt=clamp((now-(tr.time??(now-33)))/1000,.012,.14);
    seen.add(tr);
    const model=smoothModel(tr,rawModel,dt);
-   const hand=describeHand(model,sideLabel,tr);
+   const hand=describeHand(model,sideLabel,tr,upright);
    describedHands.push(hand);
    if(surfaceScan){
      hand.fingers.forEach(fg=>surfaceScan.samples.push(fg.rawY));
@@ -2261,7 +2333,8 @@ function trackHands(points,now=performance.now(),worlds=[],sides=[]){
    hand.fingers.forEach(({x,y,rawY:fRawY},i)=>{
      const f=tr.f[i],id='air/'+tr.id+'/'+i;
      if(f.sx==null||Math.hypot(x-f.sx,y-f.sy)>1.4){f.sx=x;f.sy=y}
-     const p=cameraHit(f.sx,f.sy,touchMode,i===0);
+     const p=cameraHit(f.sx,f.sy,touchMode,i===0,f.hoverKey);
+     f.hoverKey=p;
      if(!cal&&!surfaceScan&&$('air').checked){
        if(touchMode)checkTouchFinger(f,id,p,now,f.sx,f.sy);
        else if(surfaceMode)checkSurfaceFinger(f,id,p,fRawY,now,f.sx,f.sy);
@@ -2342,7 +2415,7 @@ function getLiveGpuTracker(){
        {
          baseOptions:{modelAssetBuffer:unpack(scanAssets[2]),delegate:'GPU'},
          numHands:2,runningMode:'VIDEO',
-         minTrackingConfidence:.6,minHandPresenceConfidence:.6,minHandDetectionConfidence:.65
+         minTrackingConfidence:.40,minHandPresenceConfidence:.45,minHandDetectionConfidence:.55
        }
      );
    }finally{URL.revokeObjectURL(js);URL.revokeObjectURL(wasm)}
@@ -2352,12 +2425,12 @@ function getLiveGpuTracker(){
 
 function runVision(token){
  let switched=false;
- const receive=(points,time,worlds=[],sides=[],delegate='')=>{
+ const receive=(points,time,worlds=[],sides=[],delegate='',upright=false)=>{
    if(token!==camEpoch)return;
    busy=false;const now=performance.now(),ms=now-time;
    avgMs=avgMs?avgMs*.8+.2*ms:ms;
    if(delegate)visionDelegate=delegate;
-   trackHands(ms<550?points:[],now,worlds,sides);
+   trackHands(ms<550?points:[],now,worlds,sides,upright);
    clearTimeout(watchdog);
    watchdog=setTimeout(()=>{if(token===camEpoch)trackHands([],performance.now()+210)},700);
  };
@@ -2381,15 +2454,17 @@ function runVision(token){
        small.width=Math.min(320,feed.videoWidth);small.height=Math.round(small.width*feed.videoHeight/feed.videoWidth);
        calibrationText();$('calibrate').disabled=false;if($('setSurface'))$('setSurface').disabled=false;
        videoLoop(token,time=>{
-         s.drawImage(feed,0,0,small.width,small.height);
+         const {src,upright}=trackerSource();
+         s.drawImage(src,0,0,small.width,small.height);
          try{
            const res=detector.detect(small);
-           receive(res.landmarks||[],time,res.worldLandmarks||[],(res.handedness||[]).map(h=>h?.[0]?.categoryName||''),'CPU');
+           receive(res.landmarks||[],time,res.worldLandmarks||[],(res.handedness||[]).map(h=>h?.[0]?.categoryName||''),'CPU',upright);
          }catch{resetAir();$('camNote').textContent='Tracking unavailable. Try restarting camera.'}
        });
      }catch{if(token===camEpoch)$('camNote').textContent='Video only. Enable hardware acceleration and try Chrome.'}
    }
    w.onerror=e=>backup(e.message);
+   let lastUpright=false;
    w.onmessage=({data})=>{
      if(token!==camEpoch||fallback)return;
      if(data.error)return backup(data.error);
@@ -2398,17 +2473,19 @@ function runVision(token){
        calibrationText();$('calibrate').disabled=false;if($('setSurface'))$('setSurface').disabled=false;
        const width=Math.min(320,feed.videoWidth),height=Math.round(width*feed.videoHeight/feed.videoWidth);
        videoLoop(token,time=>{
-         createImageBitmap(feed,{resizeWidth:width,resizeHeight:height,resizeQuality:'medium'}).then(frame=>{
+         const {src,upright}=trackerSource();
+         lastUpright=upright;
+         createImageBitmap(src,{resizeWidth:width,resizeHeight:height,resizeQuality:'medium'}).then(frame=>{
            if(token!==camEpoch||fallback){frame.close();return}
            w.postMessage({frame,time},[frame]);
          }).catch(backup);
        });
-     }else receive(data.points||[],data.time,data.world||[],data.sides||[],(data.delegate||'CPU')+' (worker)');
+     }else receive(data.points||[],data.time,data.world||[],data.sides||[],(data.delegate||'CPU')+' (worker)',lastUpright);
    };
    w.postMessage({assets:scanAssets});
  }
 
- // Primary path: Clean direct zero-copy GPU inference straight from <video> (restored from v25).
+ // Primary path: Direct GPU inference on native 16:9 HD video (or clean unmodified upright 180° flip).
  getLiveGpuTracker().then(tracker=>{
    if(token!==camEpoch)return;
    visionDelegate='GPU (direct)';
@@ -2417,9 +2494,10 @@ function runVision(token){
    videoLoop(token,time=>{
      try{
        const t0=performance.now();
-       const res=tracker.detectForVideo(feed,liveGpuClock=Math.max(liveGpuClock+1,Math.round(t0)));
+       const {src,upright}=trackerSource();
+       const res=tracker.detectForVideo(src,liveGpuClock=Math.max(liveGpuClock+1,Math.round(t0)));
        gpuFrames++;
-       receive(res.landmarks||[],t0,res.worldLandmarks||[],(res.handedness||[]).map(h=>h?.[0]?.categoryName||''),'GPU (direct)');
+       receive(res.landmarks||[],t0,res.worldLandmarks||[],(res.handedness||[]).map(h=>h?.[0]?.categoryName||''),'GPU (direct)',upright);
        if(gpuFrames===18&&avgMs>65){
          console.warn('Direct GPU slow ('+Math.round(avgMs)+'ms), switching to background worker');
          startWorkerVision();
@@ -2441,7 +2519,7 @@ async function startFeed(){
  const requestedView=$('orientation').value;
  $('webcam').textContent='Cancel';
  try{
-   const stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:id?{exact:id}:undefined,width:{ideal:640},height:{ideal:480},frameRate:{ideal:60}},audio:false});
+   const stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:id?{exact:id}:undefined,width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}},audio:false});
    if(token!==camEpoch||!live){stream.getTracks().forEach(t=>t.stop());return}
    media=stream;feed.srcObject=stream;await feed.play();if(token!==camEpoch)return;
    table=true;main.classList.add('table');layout();render();$('calibrate').disabled=true;if($('setSurface'))$('setSurface').disabled=true;$('webcam').textContent='Stop camera';

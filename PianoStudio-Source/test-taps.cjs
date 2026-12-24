@@ -6,13 +6,14 @@ const touchCode=code.slice(code.indexOf('function checkTouchFinger('),code.index
 const events=[],pressed=new Map();
 const keys=Array.from({length:109},(_,p)=>({p,black:[1,3,6,8,10].includes(p%12)}));
 let orientationMode='front';
-const context={pressed,feed:{videoHeight:480,videoWidth:640},taps:[4,8,12,16,20],unit:60,keys,
- W:960,H:540,topY:100,kh:300,flipX:true,flipY:true,surfaceLevel:null,
+const context={pressed,feed:{videoHeight:720,videoWidth:1280},taps:[4,8,12,16,20],unit:60,keys,
+ W:960,H:540,topY:100,kh:300,left:20,flipX:true,flipY:true,surfaceLevel:null,
+ document:{createElement:()=>({getContext:()=>({setTransform:()=>{},drawImage:()=>{}})})},
  videoX:x=>(context.flipX?1-x:x)*960,videoY:y=>(context.flipY?1-y:y)*540,
  localStorage:{getItem:()=>null,setItem:()=>{}},
  $:id=>id==='orientation'?{value:orientationMode}:{value:5,textContent:''},
  mix:(a,b,t)=>a+(b-a)*t,clamp:(v,a,b)=>Math.max(a,Math.min(v,b)),
- hit:()=>60,releaseNote:id=>pressed.delete(id),pressNote:(id,p)=>{events.push(p);pressed.set(id,p)},
+ hit:x=>60+Math.floor((x-10)/60),releaseNote:id=>pressed.delete(id),pressNote:(id,p)=>{events.push(p);pressed.set(id,p)},
  isDown:p=>[...pressed.values()].includes(p),noteText:String};
 vm.runInNewContext(filterCode+'\n'+caseCode+'\n'+touchCode,context);
 
@@ -171,4 +172,14 @@ pressed.clear();
  assert.equal(pressed.has('air/2/1'),false);
 }
 
-console.log('All v28 clean tracking, responsive tap, chord, and Desk surface tests passed');
+// 5. Key-border magnetic hysteresis keeps hovered white key stable across ±12% white-key border wobble
+{
+ keys[64]={p:64,black:false,x:20.5};
+ keys[65]={p:65,black:false,x:21.5};
+ context.hit=x=>x<10+60?64:65;
+ const seamX=10+(21.08-20)*60; // slightly past 21.0 seam onto F4 (65)
+ assert.equal(context.cameraHit(seamX,260,false,false,64),64,'Magnetic hysteresis should hold E4 across tiny seam jitter');
+ assert.equal(context.cameraHit(seamX+15,260,false,false,64),65,'Moving clearly onto next key switches normally');
+}
+
+console.log('All v29 tracking, hysteresis, chord, and Desk surface tests passed');

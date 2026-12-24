@@ -2,13 +2,14 @@
 
 Play music, visualize realistic 3D hand movements, and play directly on your table or in the air using your webcam.
 
-**Current version: `v28`**
+**Current version: `v29`**
 
 ## Versions
 
 | Version | Tag | Highlights |
 | --- | --- | --- |
-| **v28** *(Current)* | `v28` | **Restored clean direct GPU tracking (`v25`) + responsive velocity taps + new `Desk surface` mode**: removed distorted contrast/mask preprocessing that degraded MediaPipe; recalibrated downward tap thresholds to real 7–14 px desk taps (learned from `kunal0230/Virtual_Piano_With_Computer_Vision`) so taps reliably produce sound; added **Desk surface** mode (`Set surface`, learned from `MustafaLotfi/Paper-Piano` & `kunal0230/main.py`) for 100% predictable multi-finger presses; kept silent sideways hand movement & sideways thumb support. |
+| **v29** *(Current)* | `v29` | **Holographic X-ray glass 3D hands + Midnight Concert dark studio GUI + HD upright tracking**: custom Three.js Fresnel glass hand shader (see-through icy core, glowing frost-white rim, golden fingertip contact bloom, crisp floating digits); dark midnight grand staff with synchronized **RH / LH numbered notation (1–7)**, glowing violet/amber playhead, metallic pedals with electric cyan sustain glow, and dark concert piano keys; upgraded webcam tracking to native 16:9 HD `1280×720` with clean unmodified upright 180° flip, lower drop threshold (`0.40`), magnetic key-border hysteresis, and 2D curl-shortening assist. |
+| **v28** | `v28` | Restored clean direct GPU tracking, recalibrated responsive downward velocity tap thresholds, and added **Desk surface** mode (`Set surface`). |
 | **v27** | `v27` | Experimental upright contrast canvas and desk color scan (replaced in `v28` by clean direct GPU tracking + `Desk surface` calibration). |
 | **v26** | `v26` | Silent lifting/sideways hand movement (instant palm-lift & sideways-glide guard + physical downward fingertip check) and palm-assisted 2–5 key chord detection. |
 | **v25** | `v25` | Fixed `Front camera (180°)` tap-down vs lift gravity direction so sound plays strictly on physical **downward tap** (and releases on lift); tuned **sideways thumb** geometry (outer-side contact pad, 72% stroke scale, front-edge white-key reach, thumb chord independence). |

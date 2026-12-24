@@ -1,4 +1,17 @@
-PIANO STUDIO 28 (v28)
+PIANO STUDIO 29 (v29)
+
+WHAT'S NEW IN v29
+- Holographic X-ray glass 3D hands: custom Fresnel translucent glass
+  shader with see-through palms, glowing frosted cyan-white rims, warm
+  golden fingertip glow on key press, and clean floating finger numbers.
+- Midnight Concert dark studio GUI: deep midnight grand staff with crisp
+  white notation, synchronized RH / LH numbered notation (1–7), glowing
+  violet/amber playhead, metallic pedals with electric cyan sustain glow,
+  and dark concert piano keys.
+- Upgraded webcam tracking: native 16:9 HD 1280×720 capture (wider view
+  so wrists stay in frame), clean unmodified upright 180° flip for
+  MediaPipe, smoother tracking lock (0.40), magnetic key-border hysteresis,
+  and gentle 2D curl-shortening assist on downward taps.
 
 WHAT'S NEW IN v28
 - Restored clean direct GPU MediaPipe tracking (from v25) with higher

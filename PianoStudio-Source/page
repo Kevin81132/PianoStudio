@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><!--LOCAL_PLAYER--><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2236%22%20height%3D%2236%22%20viewBox%3D%220%200%2040%2040%22%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2212%22%20fill%3D%22%23103f46%22/%3E%3Cpath%20stroke%3D%22%237cf2cf%22%20stroke-width%3D%223.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20fill%3D%22none%22%20d%3D%22M5%2022h4l4-9%205%2016%206-20%204%2011h6%22/%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2227%22%20r%3D%223%22%20fill%3D%22%2382baff%22/%3E%3C/svg%3E"><title>Piano Studio v28</title>
+<!doctype html><html lang="en"><!--LOCAL_PLAYER--><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2236%22%20height%3D%2236%22%20viewBox%3D%220%200%2040%2040%22%3E%3Crect%20width%3D%2240%22%20height%3D%2240%22%20rx%3D%2212%22%20fill%3D%22%23103f46%22/%3E%3Cpath%20stroke%3D%22%237cf2cf%22%20stroke-width%3D%223.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20fill%3D%22none%22%20d%3D%22M5%2022h4l4-9%205%2016%206-20%204%2011h6%22/%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2227%22%20r%3D%223%22%20fill%3D%22%2382baff%22/%3E%3C/svg%3E"><title>Piano Studio v29</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#141720;color:#f5f6fb;font:14px system-ui,sans-serif;--mint:#0b7567;--left:#6dbbff;--right:#c3a0ff}main{grid-template-columns:minmax(0,1fr);height:100dvh;min-height:640px;display:grid;grid-template-rows:64px minmax(210px,30%) 72px 40px 1fr}
 header,nav,.row,aside,.legend,button{display:flex;align-items:center;gap:14px}
@@ -139,8 +139,54 @@ main.live{grid-template-rows:60px 46px auto 48px 40px minmax(290px,1fr);height:1
 #versions ul{margin:8px 0 0;padding-left:18px;color:#3d585b;font-size:13px;line-height:1.5}
 #versions .ver-links{margin-top:12px;padding-top:12px;border-top:1px solid #d5e1df;font-size:12px;color:#50696c}
 #versions a{color:#086e61;font-weight:600}
+/* Midnight Concert Studio Theme (v29) */
+body{background:#090c15;color:#e8eefc;--mint:#38e8ff;--left:#ff962e;--right:#9c7dff}
+main,main.live{background:#090c15}
+header,nav,.legend,.tools,.live #playStrip{background:#0e1322;border-bottom:1px solid #1e2842;color:#dbe4fa}
+.tools{background:#0b101d}
+.legend{background:#0c111e;color:#93a3c7;border-bottom:1px solid #1a233b}
+header strong,.tools strong{color:#f2f6ff}
+#tempo,#duration,.caps,aside small,#prompt{color:#8696ba}
+.divider{border-color:#222e4c}
+button,select{background:#151d32;border:1px solid #283659;color:#e6eeff}
+button:hover,select:hover,.ghost:hover{background:#1f2b48;border-color:#3a4f7d}
+.group{background:#12192b;border-color:#263456}
+.group button{background:transparent;color:#c3d0ee}
+.group button[aria-pressed=true]{background:linear-gradient(180deg,#ff9e36,#e67814);color:#120a02;font-weight:700}
+#add,#play,#webcam,#repeat[aria-pressed=true],#midiIn[aria-pressed=true],#humanLabel[aria-pressed=true]{background:linear-gradient(180deg,#ff9e36,#e37412);color:#120a02;border-color:#ffaa4a;font-weight:700}
+#add:hover,#play:hover,#webcam:hover{filter:brightness(1.1);background:linear-gradient(180deg,#ffab4c,#ee801c)}
+#setupHands{color:#5ee8ff;border-color:#274463;background:#102033}
+#setupHands:hover{background:#17304d}
+#now{color:#ffaa42}
+#upcoming{color:#b59cff}
+section{background:linear-gradient(180deg,#0e1426 0%,#090d19 100%);border:1px solid #202c4d;color:#edf3ff;box-shadow:inset 0 1px 0 rgba(160,195,255,.08)}
+aside{border-left:1px solid #1e2a48;background:rgba(8,12,24,.45)}
+#pedtext{color:#7eeeff;font-weight:600}
+#stage{background:#060911}
+#playCard,#tableControls{background:#101729;border:1px solid #223052;color:#e4ecff}
+#challenge,#octLabel{color:#ffaa42}
+#camNote{color:#6eefff}
+#stats{color:#7f91b8}
+#sensVal{color:#ffaa42}
+#versionBadge{background:#142138;color:#62eaff;border:1px solid #284b70}
+#versionBadge:hover{background:#1b2e4d;border-color:#53e2ff}
+dialog{background:#111728;color:#ecf2ff;border:1px solid #2a395e}
+dialog p{color:#9aa9cb}
+#list .row{border-color:#222e4d}
+#storePanel{background:#162038;border:1px solid #27375c}
+#details17{color:#6eefff}
+#scanStatus{background:#162238;color:#78f0ff!important}
+#scan #compare{background:#0c1324}
+#scan button.primary{background:linear-gradient(180deg,#ff9e36,#e37412);color:#120a02;border-color:#ffaa4a}
+#versions .ver-item,#versions .ver-links{border-color:#233152}
+#versions .ver-tag{color:#eef4ff}
+#versions .ver-now{background:#ff962e;color:#120a02}
+#versions ul{color:#a8b6d6}
+#versions a{color:#5ee8ff}
+#msg{background:#151f36;border:1px solid #354b7a;color:#eef4ff}
+#paper svg .vf-stave path,#paper svg .vf-stave line{stroke:#4e6087}
 </style>
-<main><header><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#103f46"/><path stroke="#7cf2cf" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M5 22h4l4-9 5 16 6-20 4 11h6"/><circle cx="32" cy="27" r="3" fill="#82baff"/></svg><strong>Piano Studio</strong><button type="button" id="versionBadge" title="Current version: v28 (click for version history)">v28</button><div class="sp"></div>
+<main><header><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#111a2e" stroke="#2c416b" stroke-width="1.5"/><path stroke="#5ceeff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none" d="M5 22h4l4-9 5 16 6-20 4 11h6"/><circle cx="32" cy="27" r="3.2" fill="#ff9d36"/></svg><strong>Piano Studio</strong><button type="button" id="versionBadge" title="Current version: v29 (click for version history)">v29</button><div class="sp"></div>
 <div class="group" id="sound" aria-label="Sound mode"><button data-sound="piano" aria-pressed="true" title="Natural piano decay and room resonance">Real Piano</button><button data-sound="midi" aria-pressed="false" title="Short release with MIDI pedal timing">MIDI</button></div>
 <button type="button" id="humanLabel" aria-label="Humanize" aria-pressed="true" title="Softer attacks, MIDI dynamics and 27% timing correction. Dense runs keep their timing.">Humanize <span id="humanState">On</span></button>
 <label id="simplifyLabel" title="Reduce dense chords to at most three notes per hand"><input type="checkbox" id="simplify">Simplify chords</label>
@@ -173,8 +219,8 @@ main.live{grid-template-rows:60px 46px auto 48px 40px minmax(290px,1fr);height:1
  <span id="hint">A W S E D F T G Y H U J K  •  Z / X octave</span>
 </div>
 <section><div id="paper"></div><aside><small>Pedals</small>
-<svg viewBox="0 0 200 116"><defs><linearGradient id="gold"><stop stop-color="#805325"/><stop offset=".18" stop-color="#deb46c"/><stop offset=".4" stop-color="#fff1b1"/><stop offset=".75" stop-color="#c99445"/><stop offset="1" stop-color="#906029"/></linearGradient><linearGradient id="wood" x2="0" y2="1"><stop stop-color="#464955"/><stop offset="1" stop-color="#141621"/></linearGradient></defs>
-<rect x="14" y="12" width="172" height="42" rx="8" fill="url(#wood)"/><path d="M19 18H181" stroke="#82818a"/><g id="pedals"></g></svg><div id="pedtext">Released</div></aside></section>
+<svg viewBox="0 0 200 116"><defs><linearGradient id="gold" x2="1" y2="1"><stop stop-color="#6b4e2b"/><stop offset=".25" stop-color="#c99e63"/><stop offset=".5" stop-color="#f5dca8"/><stop offset=".8" stop-color="#a87d44"/><stop offset="1" stop-color="#5a3f1f"/></linearGradient><linearGradient id="pedalCyan" x2="0" y2="1"><stop stop-color="#a8ffff"/><stop offset=".45" stop-color="#3bf0ff"/><stop offset="1" stop-color="#0ea7cc"/></linearGradient><filter id="cyanGlow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="4.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="wood" x2="0" y2="1"><stop stop-color="#252e46"/><stop offset="1" stop-color="#0b0f1b"/></linearGradient></defs>
+<rect x="14" y="14" width="172" height="36" rx="8" fill="url(#wood)" stroke="#2c3a5c" stroke-width="1.2"/><path d="M20 22H180" stroke="#475b88" stroke-width="1.5"/><g id="pedals"></g></svg><div id="pedtext">Released</div></aside></section>
 <nav><button id="restart" class="ghost" title="Restart (Home)" aria-label="Restart"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 8 12l11 7z"/></svg></button><button id="play" aria-label="Play demo" title="Play / pause (Space)"></button><button id="repeat" aria-label="Repeat song" title="Repeat song" aria-pressed="false">↻ Repeat</button><span id="time">0:00</span><input id="seek" type="range" min="0" max="1" step=".001" value="0" aria-label="Song position"><span id="duration"></span><div class="divider"></div><span class="caps">Speed</span><div class="group" id="quick"><button data-rate=".5">0.5×</button><button data-rate=".75">0.75×</button><button data-rate="1">1×</button><button data-rate="1.25">1.25×</button><button data-rate="1.5">1.5×</button></div><input id="speed" type="range" min=".5" max="2" step=".05" value="1" aria-label="Playback speed"><button class="ghost" title="Reset speed" id="rate">1.00×</button></nav>
 <div class="legend"><span><i></i>Left hand</span><span><i class="rh"></i>Right hand</span><div class="sp"></div><span class="nowLabel">Playing</span><span id="now"></span><span class="nextLabel">Next</span><span id="upcoming"></span><div class="sp"></div><button id="setupHands">Hand setup</button><label><input id="hands" type="checkbox" checked>Hands</label><label><input id="digits" type="checkbox" checked>Finger numbers</label><label><input id="full" type="checkbox">88 keys</label></div><div id="stage"><video id="feed" autoplay playsinline muted></video><canvas id="piano"></canvas><canvas id="tracking"></canvas></div></main>
 <dialog id="library"><div class="row"><strong class="sp">Songs</strong><button id="close">Close</button></div><div id="storePanel"><div id="details17" role="status">Opening your library…</div>
@@ -182,10 +228,12 @@ main.live{grid-template-rows:60px 46px auto 48px 40px minmax(290px,1fr);height:1
 <p id="storeHelp">For automatic copies on your computer, use Start.py. Browser libraries depend on the browser profile and launch method. Restore merges a backup with your current library.</p></div>
 <p>Import or drop MIDI, KAR, TXT, CSV, MusicXML or MXL files. Try a TXT line like C4 E4 G4 C5:2 or C4+E4+G4:2.</p><div id="list"></div></dialog><div id="msg" hidden></div>
 <dialog id="versions"><div class="row ver-head"><strong class="sp">Piano Studio Versions</strong><button type="button" id="closeVersions">Close</button></div>
-<div class="ver-item"><div class="ver-tag">v28 <span class="ver-now">Current</span></div>
-<ul><li><strong>Restored clean direct GPU tracking (from v25):</strong> removed the distorted contrast/dark-mask canvas and artificial landmark pushing that hurt MediaPipe tracking, restoring direct raw <code>&lt;video&gt;</code> GPU tracking with stronger detection confidence (0.65 / 0.60) and a wrist-in-frame reminder.</li>
-<li><strong>Much more responsive tap sensitivity:</strong> recalibrated downward travel and velocity thresholds (learned from <em>Virtual_Piano_With_Computer_Vision</em>) so normal 7–14 px desk taps reliably trigger sound instead of being missed, plus a fresh default Sensitivity (5) and effortless 2–5 key chords.</li>
-<li><strong>New Desk surface mode (learned from <em>Paper-Piano</em> &amp; <em>Virtual_Piano_With_Computer_Vision</em>):</strong> click <strong>Set surface</strong> once while resting fingertips on the desk, then hover freely above the desk and press any 1–5 fingers onto the surface for 100% predictable presses and chords.</li></ul></div>
+<div class="ver-item"><div class="ver-tag">v29 <span class="ver-now">Current</span></div>
+<ul><li><strong>Holographic X-ray glass 3D hands:</strong> custom Fresnel glass shader with see-through icy-slate core, bright frosted cyan-white rim silhouette, subtle warm crease highlights, golden-amber fingertip contact glow, and clean floating finger digits.</li>
+<li><strong>Midnight Concert dark studio GUI:</strong> deep midnight grand staff with crisp white notation, synchronized <strong>RH / LH numbered notation (1–7)</strong>, glowing violet &amp; amber playhead, sleek metallic pedals with electric cyan sustain glow, and dark concert piano keys with glowing orange/violet key highlights.</li>
+<li><strong>Upgraded webcam hand tracking:</strong> upgraded to native 16:9 HD <code>1280×720</code> capture (wider field of view so wrists stay in frame), clean unmodified upright 180° rotation for MediaPipe in Front camera view, lower tracking drop threshold (0.40) so hands stop teleporting, key-border magnetic hysteresis, and gentle 2D curl-shortening assist on downward taps.</li></ul></div>
+<div class="ver-item"><div class="ver-tag">v28</div>
+<ul><li>Restored clean direct GPU tracking, responsive velocity tap thresholds, and added Desk surface height calibration mode.</li></ul></div>
 <div class="ver-item"><div class="ver-tag">v27</div>
 <ul><li>Experimental upright contrast canvas and desk color scan (replaced in v28 by clean direct MediaPipe GPU tracking and Desk surface height calibration).</li></ul></div>
 <div class="ver-item"><div class="ver-tag">v26</div>

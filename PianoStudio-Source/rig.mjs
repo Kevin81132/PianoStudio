@@ -102,9 +102,30 @@ async function makeRig(scene,encoded,h,sites) {
   model.traverse(obj=>{
     if(!obj.isMesh)return;
     obj.frustumCulled=false;
-    obj.material=new T.MeshPhongMaterial({
-      color:h?0x12ab90:0x478de8,specular:0x9999bb,shininess:27,side:T.DoubleSide
+    // Translucent holographic X-ray glass material: see-through icy slate core,
+    // luminous frost-white Fresnel silhouette rim, and subtle warm wrist/tendon highlight.
+    const mat=new T.MeshPhongMaterial({
+      color:0x365578,specular:0xd8eeff,shininess:64,
+      transparent:true,opacity:1,depthWrite:true,side:T.FrontSide
     });
+    mat.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace(
+        '#include <dithering_fragment>',
+        `#include <dithering_fragment>
+        vec3 nView = normalize(normal);
+        vec3 vView = normalize(vViewPosition);
+        float ndotv = clamp(abs(dot(nView, vView)), 0.0, 1.0);
+        float rim = pow(1.0 - ndotv, 1.95);
+        float edgeGlow = pow(1.0 - ndotv, 3.6);
+        vec3 coreCol = vec3(0.20, 0.34, 0.50);
+        vec3 rimCol = vec3(0.84, 0.94, 1.00);
+        vec3 warmTrace = vec3(1.00, 0.58, 0.22) * edgeGlow * 0.22;
+        vec3 glass = mix(coreCol, rimCol, rim) + warmTrace + outgoingLight * 0.26;
+        float alpha = clamp(0.20 + 0.76 * rim + 0.10 * edgeGlow, 0.20, 0.95);
+        gl_FragColor = vec4(glass, alpha);`
+      );
+    };
+    obj.material=mat;
   });
   return {model,wrist,chains};
 }
@@ -116,11 +137,11 @@ export async function setup(assets){
  camera.up.set(0,0,-1);
  camera.lookAt(0,0,0);
  const scene=new T.Scene();
- scene.add(new T.HemisphereLight(0xfffaff,0x535377,1.35));
- const key=new T.DirectionalLight(0xfffaff,2.1);
- key.position.set(-.6,.95,-.65);
- const rim=new T.DirectionalLight(0xcfe8ff,1.28);
- rim.position.set(1,.2,.3);
+ scene.add(new T.HemisphereLight(0xdceeff,0x1a2740,1.4));
+ const key=new T.DirectionalLight(0xeef6ff,1.9);
+ key.position.set(-.5,.95,-.55);
+ const rim=new T.DirectionalLight(0x88ccff,1.5);
+ rim.position.set(1,.3,.4);
  scene.add(key,rim);
  const hands=await Promise.all(assets.map((asset,h)=>makeRig(scene,asset.data,h,asset.sites)));
  const profiles=[null,null];
