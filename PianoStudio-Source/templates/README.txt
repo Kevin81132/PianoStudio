@@ -1,4 +1,11 @@
-PIANO STUDIO 32 (v32)
+PIANO STUDIO 33 (v33)
+
+WHAT'S NEW IN v33
+- Distinct Left & Right hand glass colors: left hand renders in deep
+  sapphire-blue translucent glass and right hand in deep emerald-teal
+  translucent glass (matching the Left/Right legend).
+- Toned down 3D lighting, rim intensity, and fingertip press bloom so
+  the glass hands look crisp and never overly bright.
 
 WHAT'S NEW IN v32
 - Restored the clean original grand staff, matching blue/teal key colors,

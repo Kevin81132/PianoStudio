@@ -956,11 +956,11 @@ function drawModels(poses){
      ctx.beginPath();ctx.ellipse(kx,kz+2,sr,sr*.62,0,0,Math.PI*2);ctx.fill();
    }
    if(contact){
-     // Warm golden-amber fingertip illumination bloom matching the sculpted glass hands!
-     const bloomR=clamp(unit*.76,16,36);
+     // Subtle warm fingertip contact glow without washing out the glass color.
+     const bloomR=clamp(unit*.64,13,30);
      const g=ctx.createRadialGradient(x,y,0,x,y,bloomR);
-     g.addColorStop(0,'rgba(255,232,160,.92)');
-     g.addColorStop(.35,'rgba(255,154,46,.62)');
+     g.addColorStop(0,'rgba(255,220,140,.72)');
+     g.addColorStop(.4,'rgba(255,154,46,.42)');
      g.addColorStop(1,'rgba(255,110,18,0)');
      ctx.fillStyle=g;
      ctx.beginPath();ctx.arc(x,y,bloomR,0,Math.PI*2);ctx.fill();
@@ -1004,7 +1004,9 @@ function paintHand(h,pose){
  const lean=clamp((keys[h?65:48].x-center)*dir*.055,-.48,.48);
  const wrist=lean+.02;
  const palmShift=lean*.24+.175;
- const skin = ['#233955','#497099','#cde8ff','#7ba5cc','#2a4566'];
+ const skin = h
+   ? ['#0d423c','#18756a','#78e0d2','#2b9688','#0f4c44']
+   : ['#18345c','#2b5b99','#8ac0ff','#4478bf','#1a3a66'];
  const labels=[];
  const roots=[-1.37,-1.13,-.34,.45,1.20];
  const widths=[.78,.709,.735,.697,.6];
@@ -1110,8 +1112,8 @@ function paintHand(h,pose){
  const crop = [start*dpr,0,width*dpr,H*dpr,start,0,width,H];
  ctx.save();
  ctx.globalAlpha=.46;
- ctx.shadowColor='#4b79ab';
- ctx.shadowBlur=unit*.20;
+ ctx.shadowColor=h?'#17756a':'#2b5c99';
+ ctx.shadowBlur=unit*.18;
  ctx.drawImage(layer,...crop);
  ctx.restore();
  // Subtract a shifted copy to leave a thin illuminated rim on the outside.
@@ -1123,7 +1125,7 @@ function paintHand(h,pose){
  rim.clearRect(start,0,width,H);
  rim.drawImage(layer,...crop);
  rim.globalCompositeOperation='source-in';
- rim.fillStyle=h?'#eddaff':'#c7fcff';
+ rim.fillStyle=h?'#8ef2e5':'#a3d4ff';
  rim.fillRect(0,0,W,H);
  rim.globalCompositeOperation='destination-out';
  rim.save();

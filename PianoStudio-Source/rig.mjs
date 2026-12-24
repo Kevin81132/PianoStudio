@@ -106,14 +106,14 @@ async function makeRig(scene,encoded,h,sites) {
   model.traverse(obj=>{
     if(!obj.isMesh)return;
     obj.frustumCulled=false;
-    // Z-buffered single-shell 3D translucent glass shader:
-    // opaque depth-test (transparent:false, depthWrite:true, DoubleSide) ensures ZERO
-    // hollow/inside-out triangle artifacts on both left & right hands, while outputting
-    // premultiplied Fresnel alpha directly to the alpha-enabled WebGL canvas!
+    // Z-buffered single-shell 3D translucent glass shader with distinct Left (sapphire blue)
+    // and Right (emerald teal) tints and balanced, non-glaring brightness.
     const mat=new T.MeshPhongMaterial({
-      color:0x4a78a8,specular:0xffffff,shininess:82,
+      color:h?0x0f6359:0x234e88,specular:h?0x9cf2e6:0xaad4ff,shininess:64,
       transparent:false,depthWrite:true,side:T.DoubleSide
     });
+    const coreVec=h?'vec3(0.06, 0.32, 0.30)':'vec3(0.11, 0.24, 0.46)';
+    const rimVec=h?'vec3(0.46, 0.90, 0.84)':'vec3(0.56, 0.78, 1.00)';
     mat.onBeforeCompile=shader=>{
       shader.fragmentShader=shader.fragmentShader.replace(
         '#include <dithering_fragment>',
@@ -121,14 +121,12 @@ async function makeRig(scene,encoded,h,sites) {
         vec3 nView = normalize(normal);
         vec3 vView = normalize(vViewPosition);
         float ndotv = clamp(abs(dot(nView, vView)), 0.0, 1.0);
-        float rim = pow(1.0 - ndotv, 2.0);
-        float edgeGlow = pow(1.0 - ndotv, 3.8);
-        vec3 coreTint = vec3(0.24, 0.42, 0.64);
-        vec3 rimCol = vec3(0.90, 0.97, 1.00);
-        vec3 warmTrace = vec3(1.00, 0.56, 0.18) * edgeGlow * 0.20;
-        vec3 shaded = outgoingLight * 0.72 + coreTint * 0.28;
-        vec3 glass = mix(shaded, rimCol, rim * 0.76) + warmTrace;
-        float alpha = clamp(0.34 + 0.60 * rim, 0.34, 0.94);
+        float rim = pow(1.0 - ndotv, 2.2);
+        vec3 coreTint = ${coreVec};
+        vec3 rimCol = ${rimVec};
+        vec3 shaded = outgoingLight * 0.56 + coreTint * 0.34;
+        vec3 glass = mix(shaded, rimCol, rim * 0.62);
+        float alpha = clamp(0.38 + 0.50 * rim, 0.38, 0.88);
         gl_FragColor = vec4(glass * alpha, alpha);`
       );
     };
@@ -147,12 +145,12 @@ export async function setup(assets){
  camera.up.set(0,0,-1);
  camera.lookAt(0,0,0);
  const scene=new T.Scene();
- scene.add(new T.HemisphereLight(0xeef6ff,0x1f3352,1.25));
- const key=new T.DirectionalLight(0xffffff,2.25);
+ scene.add(new T.HemisphereLight(0xd8e8f8,0x142238,.85));
+ const key=new T.DirectionalLight(0xf2f7ff,1.35);
  key.position.set(-.55,1.1,-.45);
- const rim=new T.DirectionalLight(0x9ed8ff,1.65);
+ const rim=new T.DirectionalLight(0x88c8f5,.95);
  rim.position.set(1.0,.35,.55);
- const bounce=new T.DirectionalLight(0xffb86c,.45);
+ const bounce=new T.DirectionalLight(0xffb86c,.22);
  bounce.position.set(0,-.4,.6);
  scene.add(key,rim,bounce);
  const hands=await Promise.all(assets.map((asset,h)=>makeRig(scene,asset.data,h,asset.sites)));
