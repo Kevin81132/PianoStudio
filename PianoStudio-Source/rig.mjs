@@ -90,6 +90,10 @@ async function makeRig(scene,encoded,h,sites) {
   const wrist=bone('forearm');
   scene.add(model);
   model.updateMatrixWorld(true);
+  // Preserve the GLB rig's exact exported rest orientation so subtle 3D wrist
+  // roll/dip/yaw never flips or reverses the hand!
+  const wristWorldRest=wrist.getWorldQuaternion(quat());
+  const wristParentInv=wrist.parent.getWorldQuaternion(quat()).invert();
   const chains=Array.from({length:5},(_,i)=>{
     const names=i===0?['mc','pp','dp']:['pp','mp','dp'];
     const bones=names.map(s=>bone('f'+(i+1)+'_'+s));
@@ -102,12 +106,13 @@ async function makeRig(scene,encoded,h,sites) {
   model.traverse(obj=>{
     if(!obj.isMesh)return;
     obj.frustumCulled=false;
-    // Sculpted 3D translucent holographic glass material: keeps full 3D cylindrical
-    // lighting & specular depth so fingers look unmistakably 3D on the light background,
-    // with see-through sapphire-slate core and luminous frosted rim silhouette.
+    // Z-buffered single-shell 3D translucent glass shader:
+    // opaque depth-test (transparent:false, depthWrite:true, DoubleSide) ensures ZERO
+    // hollow/inside-out triangle artifacts on both left & right hands, while outputting
+    // premultiplied Fresnel alpha directly to the alpha-enabled WebGL canvas!
     const mat=new T.MeshPhongMaterial({
-      color:0x4a76a3,specular:0xffffff,shininess:78,
-      transparent:true,opacity:1,depthWrite:true,side:T.FrontSide
+      color:0x4a78a8,specular:0xffffff,shininess:82,
+      transparent:false,depthWrite:true,side:T.DoubleSide
     });
     mat.onBeforeCompile=shader=>{
       shader.fragmentShader=shader.fragmentShader.replace(
@@ -116,21 +121,20 @@ async function makeRig(scene,encoded,h,sites) {
         vec3 nView = normalize(normal);
         vec3 vView = normalize(vViewPosition);
         float ndotv = clamp(abs(dot(nView, vView)), 0.0, 1.0);
-        float rim = pow(1.0 - ndotv, 2.05);
+        float rim = pow(1.0 - ndotv, 2.0);
         float edgeGlow = pow(1.0 - ndotv, 3.8);
-        vec3 coreTint = vec3(0.24, 0.42, 0.62);
-        vec3 rimCol = vec3(0.88, 0.96, 1.00);
-        vec3 warmTrace = vec3(1.00, 0.58, 0.20) * edgeGlow * 0.24;
-        // Blend rich 3D Phong lighting with translucent glass core and frosty rim!
-        vec3 shaded = outgoingLight * 0.72 + coreTint * 0.30;
-        vec3 glass = mix(shaded, rimCol, rim * 0.78) + warmTrace;
-        float alpha = clamp(0.32 + 0.62 * rim + 0.14 * clamp(length(outgoingLight), 0.0, 1.0) * 0.25, 0.30, 0.94);
-        gl_FragColor = vec4(glass, alpha);`
+        vec3 coreTint = vec3(0.24, 0.42, 0.64);
+        vec3 rimCol = vec3(0.90, 0.97, 1.00);
+        vec3 warmTrace = vec3(1.00, 0.56, 0.18) * edgeGlow * 0.20;
+        vec3 shaded = outgoingLight * 0.72 + coreTint * 0.28;
+        vec3 glass = mix(shaded, rimCol, rim * 0.76) + warmTrace;
+        float alpha = clamp(0.34 + 0.60 * rim, 0.34, 0.94);
+        gl_FragColor = vec4(glass * alpha, alpha);`
       );
     };
     obj.material=mat;
   });
-  return {model,wrist,chains};
+  return {model,wrist,wristWorldRest,wristParentInv,chains};
 }
 
 export async function setup(assets){
@@ -201,12 +205,13 @@ export async function setup(assets){
      lastSize=size;
    }
    const marks=[];
-   hands.forEach(({model,wrist,chains},h)=>{
+   const deltaQ=quat(), deltaE=new T.Euler();
+   hands.forEach(({model,wrist,wristWorldRest,wristParentInv,chains},h)=>{
      const pose=poses[h];
      model.visible=!!pose;
      if(!pose)return;
-     // Natural 3D pianist posture: arched wrist dome, subtle pronation/supination roll
-     // toward active fingers, gentle chord weight dip, and forearm lean toward center.
+     // Apply gentle 3D pianist wrist roll/dip/yaw ON TOP of the GLB rest quaternion
+     // in world space so the hand always stays naturally oriented and upright!
      const dir=h?1:-1;
      let pressSum=0,biasSum=0,weightSum=0;
      pose.tips.forEach((tip,f)=>{
@@ -216,12 +221,13 @@ export async function setup(assets){
        weightSum+=w;
      });
      const avgPress=pressSum/5;
-     const roll=limit(-(biasSum/Math.max(1,weightSum))*dir*.055,-.18,.18);
-     const pitchDip=limit((avgPress-.2)*.14,-.06,.11);
-     const yaw=limit(((h?34:18)-pose.center)*.008,-.14,.14);
+     const roll=limit(-(biasSum/Math.max(1,weightSum))*dir*.045,-.12,.12);
+     const pitchDip=limit((avgPress-.2)*.10,-.05,.08);
+     const yaw=limit(((h?34:18)-pose.center)*.006,-.10,.10);
+     deltaQ.setFromEuler(deltaE.set(pitchDip,yaw,roll,'YXZ'));
      const x0=10+(pose.center-left)*unit;
-     wrist.position.set(x0/px,.050+(pose.arch||0)-avgPress*.007,0);
-     wrist.rotation.set(pitchDip,yaw,roll);
+     wrist.position.set(x0/px,.050+(pose.arch||0)-avgPress*.006,0);
+     wrist.quaternion.copy(wristParentInv).multiply(deltaQ).multiply(wristWorldRest);
      model.updateMatrixWorld(true);
      const targets=chains.map((chain,f)=>{
        const tip=pose.tips[f];
@@ -270,11 +276,11 @@ export async function setup(assets){
      renderer.setSize(230,256,false);
      camera.right=.216;camera.bottom=-.24*cosT;camera.updateProjectionMatrix();
      hands.forEach((v,i)=>v.model.visible=i===h);
-     const {model,wrist,chains}=hands[h];
+     const {model,wrist,wristWorldRest,wristParentInv,chains}=hands[h];
      [saved,draft].forEach((p,i)=>{
        fit(h,p);
        wrist.position.set(.108,.045,.211);
-       wrist.rotation.set(0,0,0);
+       wrist.quaternion.copy(wristParentInv).multiply(wristWorldRest);
        model.updateMatrixWorld(true);
        chains.forEach((chain,f)=>{
          const root=chain.bones[0].getWorldPosition(vec());

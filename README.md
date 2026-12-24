@@ -2,13 +2,14 @@
 
 Play music, visualize realistic 3D hand movements, and play directly on your table or in the air using your webcam.
 
-**Current version: `v30`**
+**Current version: `v31`**
 
 ## Versions
 
 | Version | Tag | Highlights |
 | --- | --- | --- |
-| **v30** *(Current)* | `v30` | **Restored clean light background + true 3D oblique glass hands & pianist hand movement**: brought back the clean light Piano Studio theme, white sheet music, and classic piano backdrop (keeping RH/LH numbered notation and glowing cyan pedals); tilted the 3D hand camera to an oblique ~16° pianist-POV angle (with exact keybed alignment), restored rich 3D cylindrical glass shading + height-responsive fingertip shadows, and added natural 3D wrist roll, chord dip, forearm yaw, and higher arched finger strikes. |
+| **v31** *(Current)* | `v31` | **Fixed reversed/inside-out 3D hands**: preserved the GLB forearm rest quaternion in world space before applying subtle 3D wrist roll/dip/yaw, and switched the translucent glass shader to Z-buffered single-shell premultiplied alpha so both hands render smoothly right-side up with zero hollow artifacts. |
+| **v30** | `v30` | Restored clean light studio background & UI, upgraded 3D hands to an oblique ~16° pianist-POV camera, sculpted Fresnel glass shading, fingertip contact shadows, and expressive 3D pianist movement. |
 | **v29** | `v29` | Introduced translucent glass 3D hands, synchronized RH / LH numbered notation, glowing cyan pedals, and upgraded HD `1280×720` upright webcam tracking with magnetic key-border hysteresis. |
 | **v28** | `v28` | Restored clean direct GPU tracking, recalibrated responsive downward velocity tap thresholds, and added **Desk surface** mode (`Set surface`). |
 | **v27** | `v27` | Experimental upright contrast canvas and desk color scan (replaced in `v28` by clean direct GPU tracking + `Desk surface` calibration). |

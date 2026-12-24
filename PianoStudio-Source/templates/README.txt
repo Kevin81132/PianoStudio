@@ -1,4 +1,11 @@
-PIANO STUDIO 30 (v30)
+PIANO STUDIO 31 (v31)
+
+WHAT'S NEW IN v31
+- Fixed reversed/inside-out 3D hands: preserved each GLB hand's exported
+  wrist rest quaternion before applying 3D wrist roll/dip/yaw, and
+  switched to Z-buffered single-shell premultiplied Fresnel glass shading
+  so both left and right hands render smoothly right-side up with zero
+  hollow or inverted faces.
 
 WHAT'S NEW IN v30
 - Restored the clean light Piano Studio background, white sheet music,
