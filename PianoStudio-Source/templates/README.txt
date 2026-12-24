@@ -1,4 +1,18 @@
-PIANO STUDIO 33 (v33)
+PIANO STUDIO 34 (v34)
+
+WHAT'S NEW IN v34
+- Off-main-thread Worker GPU hand tracking: runs MediaPipe HandLandmarker
+  inside a background Web Worker at 640 px with GPU-first acceleration,
+  balanced 0.5 / 0.5 / 0.5 confidence thresholds, off-thread 180° upright
+  rotation, and cloned-buffer automatic CPU fallback (keeping audio and
+  3D hand animation stall-free).
+- Hybrid 3D Metric + 2D Tap Engine: uses MediaPipe's metric 3D
+  worldLandmarks to measure each fingertip's real downward travel and
+  speed perpendicular to your palm plane (in cm), fused with physical 2D
+  fingertip velocity—so straight-down presses under steep laptop webcams
+  trigger reliably while lifts, sideways movement, and tremor stay silent.
+- Strike-aim lock for both black and white keys keeps fast taps locked
+  onto the key you aimed at.
 
 WHAT'S NEW IN v33
 - Distinct Left & Right hand glass colors: left hand renders in deep

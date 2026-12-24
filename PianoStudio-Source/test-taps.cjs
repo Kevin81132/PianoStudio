@@ -182,4 +182,89 @@ pressed.clear();
  assert.equal(context.cameraHit(seamX+15,260,false,false,64),65,'Moving clearly onto next key switches normally');
 }
 
-console.log('All v29 tracking, hysteresis, chord, and Desk surface tests passed');
+// 6. Hybrid Metric 3D Palm-Normal Tap Engine (worldLandmarks in meters)
+{
+ orientationMode='front';context.flipX=true;context.flipY=true;
+ const makeFlat2D=(dy=[0,0,0,0,0])=>{
+   const pts=Array.from({length:21},()=>({x:.5,y:.35}));
+   pts[0]={x:.5,y:.15};pts[9]={x:.5,y:.35};
+   const roots=[1,5,9,13,17],tips=[4,8,12,16,20];
+   for(let i=0;i<5;i++){
+     const fx=.35+i*.07;
+     pts[roots[i]]={x:fx,y:.35};pts[roots[i]+1]={x:fx,y:.42};
+     pts[roots[i]+2]={x:fx,y:.49};pts[tips[i]]={x:fx,y:.55+dy[i]};
+   }
+   return pts;
+ };
+ // Build realistic metric 3D worldLandmarks (palm parallel to desk, back facing camera -> +Z = down into desk)
+ const makeWorld=(dz=[0,0,0,0,0],leftHand=false)=>{
+   const sign=leftHand?-1:1;
+   const w=Array.from({length:21},()=>({x:0,y:0,z:0}));
+   w[0]={x:0,y:.08,z:0}; // wrist
+   const roots=[1,5,9,13,17],tips=[4,8,12,16,20];
+   for(let i=0;i<5;i++){
+     const x=sign*(-.035+i*.018);
+     w[roots[i]]={x,y:0,z:-.005};
+     w[roots[i]+1]={x,y:-.025,z:-.008};
+     w[roots[i]+2]={x,y:-.050,z:-.010+(i===0?dz[0]:0)};
+     w[tips[i]]={x,y:-.075,z:-.012+dz[i]};
+   }
+   return w;
+ };
+
+ // 6a. Steep top-down camera: foreshortened 2D (almost zero rawY!) + 2.0 cm 3D press -> PLAYS ONLY index!
+ const tr3={id:301,f:Array.from({length:5},()=>({last:-Infinity}))};
+ let t3=100;
+ const step3=(dz=[0,0,0,0,0],dy=[0,0,0,0,0],side='Right')=>{
+   const h=context.describeHand(makeFlat2D(dy),side,tr3,false,makeWorld(dz,side==='Left'),.033);
+   const st=context.prepareStroke(tr3,h,t3+=33);
+   if(st)tr3.f.forEach((f,i)=>context.checkFinger(f,i,'air/301/'+i,60+i,t3,st,h.fingers[i].x,h.fingers[i].y));
+   return h;
+ };
+ for(let k=0;k<8;k++)step3([0,0,0,0,0]);
+ assert.deepEqual(events,[]);
+ // Stationary ±2.5mm 3D jitter across all 5 fingers -> 0 FALSE NOTES!
+ for(let k=0;k<18;k++){
+   step3(Array.from({length:5},(_,i)=>((k+i)%2?1:-1)*.0025));
+ }
+ assert.deepEqual(events,[],'Stationary 3D tremor must never trigger false notes');
+ for(let k=0;k<6;k++)step3([0,0,0,0,0]);
+ // Straight-down 2.0 cm press on index with tiny 2px foreshortened 2D movement -> PLAYS [61]!
+ step3([0,.012,0,0,0],[0,.002,0,0,0]);
+ step3([0,.022,0,0,0],[0,.004,0,0,0]);
+ assert.deepEqual(events.splice(0),[61],'Steep top-down 3D press should play index key cleanly');
+ // Lift straight up in 3D (-0.020m) -> releases cleanly AND stays silent!
+ step3([0,.006,0,0,0],[0,0,0,0,0]);
+ step3([0,-.006,0,0,0],[0,-.002,0,0,0]);
+ assert.equal(pressed.size,0,'3D lift should release held note');
+ assert.deepEqual(events,[],'3D lift must never trigger sound');
+
+ // 6b. Left hand works identically even if handedness label is swapped!
+ const trL={id:302,f:Array.from({length:5},()=>({last:-Infinity}))};
+ let tL=100;
+ const stepL=(dz=[0,0,0,0,0])=>{
+   const h=context.describeHand(makeFlat2D(),'Right',trL,false,makeWorld(dz,true),.033);
+   const st=context.prepareStroke(trL,h,tL+=33);
+   if(st)trL.f.forEach((f,i)=>context.checkFinger(f,i,'air/302/'+i,48+i,tL,st,h.fingers[i].x,h.fingers[i].y));
+ };
+ for(let k=0;k<8;k++)stepL([0,0,0,0,0]);
+ stepL([0,0,.012,0,0]);stepL([0,0,.023,0,0]);
+ assert.deepEqual(events.splice(0),[50],'Left hand 3D press must work even if handedness label swaps');
+ pressed.clear();
+
+ // 6c. 3D 5-finger chord plays all 5 keys together!
+ const trC={id:303,f:Array.from({length:5},()=>({last:-Infinity}))};
+ let tC=100;
+ const stepC=(dz=[0,0,0,0,0])=>{
+   const h=context.describeHand(makeFlat2D(),'Right',trC,false,makeWorld(dz,false),.033);
+   const st=context.prepareStroke(trC,h,tC+=33);
+   if(st)trC.f.forEach((f,i)=>context.checkFinger(f,i,'air/303/'+i,60+i,tC,st,h.fingers[i].x,h.fingers[i].y));
+ };
+ for(let k=0;k<10;k++)stepC([0,0,0,0,0]);
+ stepC([.010,.012,.012,.012,.012]);
+ stepC([.018,.022,.022,.022,.022]);
+ assert.deepEqual(events.splice(0),[60,61,62,63,64],'3D 5-finger chord must play all 5 keys');
+ pressed.clear();
+}
+
+console.log('All v34 tracking, 3D palm-normal, hysteresis, chord, and Desk surface tests passed');

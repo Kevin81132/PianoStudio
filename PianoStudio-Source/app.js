@@ -1857,7 +1857,36 @@ function trackerSource(){
  flipCtx.drawImage(feed,0,0,fw,fh);
  return {src:flipCanvas,upright:true};
 }
-function describeHand(points,sideLabel='',tr=null,upright=false){
+function computeDepth3D(world,side,mirrored=false){
+ if(!world||world.length<21)return null;
+ const w=world[0],iM=world[5],pM=world[17];
+ const ax=iM.x-w.x,ay=iM.y-w.y,az=iM.z-w.z;
+ const bx=pM.x-w.x,by=pM.y-w.y,bz=pM.z-w.z;
+ let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;
+ const nLen=Math.hypot(nx,ny,nz);
+ if(nLen<1e-6)return null;
+ nx/=nLen;ny/=nLen;nz/=nLen;
+ // Piano playing shows the back of the hand to the camera with the palm facing away (+Z
+ // in MediaPipe worldLandmarks) toward the desk/keys. Orient N so +depth3D ALWAYS means
+ // pressing DOWN toward the keys regardless of camera angle, 180° rotation, or label swaps.
+ if(Math.abs(nz)>=.08){
+   if(nz<0){nx=-nx;ny=-ny;nz=-nz}
+ }else{
+   const sign=(side===1?1:-1)*(mirrored?-1:1);
+   if(sign<0){nx=-nx;ny=-ny;nz=-nz}
+ }
+ return taps.map((tipIdx,idx)=>{
+   if(idx===0){
+     const tx=mix(world[4].x,world[3].x,.22)-world[2].x;
+     const ty=mix(world[4].y,world[3].y,.22)-world[2].y;
+     const tz=mix(world[4].z,world[3].z,.22)-world[2].z;
+     return tx*nx+ty*ny+tz*nz;
+   }
+   const tip=world[tipIdx],mcp=world[tipIdx-3];
+   return (tip.x-mcp.x)*nx+(tip.y-mcp.y)*ny+(tip.z-mcp.z)*nz;
+ });
+}
+function describeHand(points,sideLabel='',tr=null,upright=false,world=null,dt=.033){
  const aspect=feed.videoHeight/feed.videoWidth||.5625;
  const gravSign=$('orientation')?.value==='vertical'?-1:1;
  const dispX=p=>(upright?p.x:(flipX?1-p.x:p.x));
@@ -1870,6 +1899,17 @@ function describeHand(points,sideLabel='',tr=null,upright=false){
  const palmY=palmIdx.reduce((s,k)=>s+rxy[k][1],0)/5;
  const rawSpan=Math.max(.04,Math.hypot(rxy[9][0]-rxy[0][0],rxy[9][1]-rxy[0][1]));
  const size=tr?(tr.spanSmooth=tr.spanSmooth?mix(tr.spanSmooth,rawSpan,.05):rawSpan):rawSpan;
+ const sx5=dispX(points[5]),sx17=dispX(points[17]);
+ const side=sideLabel==='Left'?0:sideLabel==='Right'?1:(sx5<sx17?1:0);
+ const mirrored=upright&&!flipX&&flipY;
+ const rawD3=computeDepth3D(world,side,mirrored);
+ let d3=null;
+ if(rawD3){
+   if(tr){
+     if(!tr.d3Filters)tr.d3Filters=Array.from({length:5},()=>makeEuro(2.4,180,2.0));
+     d3=rawD3.map((val,i)=>euroStep(tr.d3Filters[i],val,dt));
+   }else d3=rawD3;
+ }
  const fingers=taps.map((f,i)=>{
    if(i===0){
      const padUX=mix(dispX(points[4]),dispX(points[3]),.22);
@@ -1879,21 +1919,18 @@ function describeHand(points,sideLabel='',tr=null,upright=false){
      const padRawY=mix(rawYOf(points[4]),rawYOf(points[3]),.22)*gravSign;
      const relX=(padPX-palmX)/size;
      const relY=((padPY-palmY)*.65+(padPY-rxy[2][1])*.35)/size;
-     return {x:padUX*W,y:padUY*H,v:[relX,relY],abs:[padPX/size,padPY/size],rawY:padRawY};
+     return {x:padUX*W,y:padUY*H,v:[relX,relY],abs:[padPX/size,padPY/size],rawY:padRawY,depth3D:d3?d3[0]:null};
    }
-   const tip=rxy[f],mcp=rxy[f-3];
-   // Gentle 2D tip-to-knuckle shortening assist catches foreshortened downward taps cleanly.
-   const reach=Math.hypot(tip[0]-mcp[0],tip[1]-mcp[1])/size;
+   const tip=rxy[f];
    return {
      x:dispX(points[f])*W,
      y:dispY(points[f])*H,
-     v:[(tip[0]-palmX)/size,(tip[1]-palmY)/size-reach*.22],
+     v:[(tip[0]-palmX)/size,(tip[1]-palmY)/size],
      abs:[tip[0]/size,tip[1]/size],
-     rawY:rawYOf(points[f])*gravSign
+     rawY:rawYOf(points[f])*gravSign,
+     depth3D:d3?d3[i]:null
    };
  });
- const sx5=dispX(points[5]),sx17=dispX(points[17]);
- const side=sideLabel==='Left'?0:sideLabel==='Right'?1:(sx5<sx17?1:0);
  const wx=dispX(points[0]),wy=dispY(points[0]);
  const wristClipped=wy<.04||wy>.96||wx<.03||wx>.97;
  return {x:dispX(points[9]),y:dispY(points[9]),palmX,palmY,fingers,side,sideLabel,size,wristClipped};
@@ -2031,19 +2068,18 @@ function tapFeedback(hands,now){
  const calibrated=hands.every(h=>fitted[h.side]);
  tapStatus((calibrated?'Calibrated':'Fingertip tap')+' • Hover over keys and tap a fingertip down.');
 }
-// Pure fingertip impulse tap detector (v26):
-// - Physical downward motion (+rawY) ONLY: lifting the hand or moving sideways
-//   is completely silent and releases held notes cleanly without post-stop lockout.
-// - Full 2-, 3-, 4-, and 5-finger chord support: removes 4th-finger floor wipeout
-//   and preserves intentional multi-finger pushes while still filtering weak
-//   sympathetic neighbor drag on single-note playing.
+// Hybrid 2D + Metric 3D Palm-Normal fingertip impulse detector (v34):
+// - Combines physical 2D downward motion (+rawY) with MediaPipe metric 3D palm-normal
+//   depth (worldLandmarks in meters) so steep top-down laptop cameras catch straight-down
+//   taps reliably while staying 100% silent on lifts, sideways movement, and stationary jitter.
+// - Full 2-, 3-, 4-, and 5-finger chord support with chord-safe neighbor suppression.
 const tipScale=[.72,1,1,.95,.90];
 function resetStroke(tr,now){
  tr.previousAt=now;tr.palmHist=[];tr.movedAt=now;
  tr.f.forEach((f,i)=>{
    releaseNote('air/'+tr.id+'/'+i);
    Object.assign(f,{
-     lock:false,lockLow:0,lockX:0,charge:0,lifting:false,hist:[],
+     lock:false,lockLow:0,lockLow3D:0,lockX:0,charge:0,lifting:false,hist:[],
      aimKey:undefined,aimX:0,aimAt:-Infinity,
      rearmAfter:0,lastValidKey:undefined,lastValidAt:-Infinity
    });
@@ -2057,12 +2093,16 @@ function prepareStroke(tr,hand,now,profile=null){
  if(gap>320||palmJump>.35){resetStroke(tr,now);return null}
 
  const s=+$('sensitivity').value;
- // Responsive velocity + travel thresholds calibrated to real 7-14px desk taps
- // (inspired by Virtual_Piano_With_Computer_Vision Hybrid_test_2.py).
+ // 2D physical downward fingertip thresholds (palm-spans & spans/sec)
  const baseTravel=.092-.0080*s; // s=5 -> 0.052 palm-spans (~8-9px); s=1 -> 0.084; s=9 -> 0.020
- const baseVel=.78-.064*s;      // s=5 -> 0.46 spans/s (~2.5px/frame at 30fps); s=1 -> 0.72; s=9 -> 0.20
+ const baseVel=.78-.064*s;      // s=5 -> 0.46 spans/s; s=1 -> 0.72; s=9 -> 0.20
  const travelThresh=tipScale.map(sc=>baseTravel*sc);
  const velThresh=tipScale.map(sc=>baseVel*sc);
+ // Metric 3D palm-normal depth thresholds (meters & meters/sec, camera-angle invariant)
+ const baseD3Travel=.0215-.0016*s; // s=5 -> 1.35 cm; s=1 -> 1.99 cm; s=9 -> 0.71 cm
+ const baseD3Vel=.215-.017*s;      // s=5 -> 13.0 cm/s; s=1 -> 19.8 cm/s; s=9 -> 6.2 cm/s
+ const d3TravelThresh=tipScale.map(sc=>baseD3Travel*sc);
+ const d3VelThresh=tipScale.map(sc=>baseD3Vel*sc);
 
  const pos=hand.fingers.map(({v},i)=>{
    const fit=profile?.[i];
@@ -2070,6 +2110,8 @@ function prepareStroke(tr,hand,now,profile=null){
  });
  const absX=hand.fingers.map((f,i)=>f.abs?f.abs[0]:(hand.palmX/hand.size+f.v[0]));
  const absY=hand.fingers.map((f,i)=>f.abs?f.abs[1]:(hand.palmY/hand.size+pos[i]));
+ const has3D=hand.fingers.every(f=>f.depth3D!=null);
+ const d3Pos=hand.fingers.map(f=>f.depth3D??0);
 
  // Track palm velocity over a crisp ~30-75ms stride (zero sluggish post-stop lockout).
  if(!tr.palmHist)tr.palmHist=[];
@@ -2092,25 +2134,27 @@ function prepareStroke(tr,hand,now,profile=null){
    tr.f.forEach((f,i)=>{
      if(f.lock){releaseNote('air/'+tr.id+'/'+i);f.lock=false;f.rearmAfter=now+85}
      f.charge=0;f.lifting=liftingHand;f.aimKey=undefined;
-     f.hist=[{t:now,p:pos[i],ax:absX[i],ay:absY[i]}];
+     f.hist=[{t:now,p:pos[i],ax:absX[i],ay:absY[i],d3:d3Pos[i]}];
    });
    return null;
  }
 
- // Update each fingertip's 300ms rolling history for both relative AND physical downward motion.
- const rawRelTravel=[],rawRelVel=[],absTravel=[],absVel=[],sideSpeed=[];
+ // Update each fingertip's 300ms rolling history for 2D relative, 2D physical, and 3D palm-normal depth.
+ const rawRelTravel=[],rawRelVel=[],absTravel=[],absVel=[],rawD3Travel=[],rawD3Vel=[];
  for(let i=0;i<5;i++){
    const f=tr.f[i];
    if(!f.hist)f.hist=[];
-   f.hist.push({t:now,p:pos[i],ax:absX[i],ay:absY[i]});
+   f.hist.push({t:now,p:pos[i],ax:absX[i],ay:absY[i],d3:d3Pos[i]});
    while(f.hist.length>1&&now-f.hist[0].t>300)f.hist.shift();
-   let minP=pos[i],minAY=absY[i];
+   let minP=pos[i],minAY=absY[i],minD3=d3Pos[i];
    for(const h of f.hist){
      if(h.p<minP)minP=h.p;
      if(h.ay<minAY)minAY=h.ay;
+     if(has3D&&h.d3<minD3)minD3=h.d3;
    }
    rawRelTravel.push(pos[i]-minP);
    absTravel.push(absY[i]-minAY);
+   rawD3Travel.push(has3D?d3Pos[i]-minD3:0);
    let ref=f.hist[0];
    for(let j=f.hist.length-2;j>=0;j--){
      ref=f.hist[j];
@@ -2119,34 +2163,51 @@ function prepareStroke(tr,hand,now,profile=null){
    const dtSec=(now-ref.t)/1000;
    rawRelVel.push(dtSec>=.012?(pos[i]-ref.p)/dtSec:0);
    absVel.push(dtSec>=.012?(absY[i]-ref.ay)/dtSec:0);
-   sideSpeed.push(dtSec>=.012?Math.abs(absX[i]-ref.ax)/dtSec:0);
+   rawD3Vel.push(has3D&&dtSec>=.012?(d3Pos[i]-ref.d3)/dtSec:0);
  }
 
  // Gentle noise-floor subtraction: uses only the calmest finger (capped at 30%) so real
  // taps and 2-, 3-, 4-, and 5-key chords always fire cleanly without getting swallowed!
  const settled=now-(tr.movedAt??-Infinity)>=160&&palmSpeedX<.55;
- let chordDown=0;
+ let chordDown=0,d3ChordDown=0;
  if(settled){
    for(let i=0;i<5;i++){
      if(rawRelTravel[i]>=travelThresh[i]*.35&&rawRelVel[i]>=velThresh[i]*.30&&
         absTravel[i]>=travelThresh[i]*.85&&absVel[i]>=velThresh[i]*.85)chordDown++;
+     if(has3D&&rawD3Travel[i]>=d3TravelThresh[i]*.88&&rawD3Vel[i]>=d3VelThresh[i]*.85)d3ChordDown++;
    }
  }
  const minT=clamp(Math.min(...rawRelTravel),0,baseTravel*.30);
  const minV=clamp(Math.min(...rawRelVel),0,baseVel*.30);
  const relTravel=rawRelTravel.map(v=>Math.max(0,v-minT));
  const relVel=rawRelVel.map(v=>Math.max(0,v-minV));
+ const minD3T=has3D&&d3ChordDown<4?clamp(Math.min(...rawD3Travel),0,baseD3Travel*.30):0;
+ const minD3V=has3D&&d3ChordDown<4?clamp(Math.min(...rawD3Vel),0,baseD3Vel*.30):0;
+ const d3Travel=rawD3Travel.map(v=>Math.max(0,v-minD3T));
+ const d3Vel=rawD3Vel.map(v=>Math.max(0,v-minD3V));
 
  const chordGain=chordDown>=4?.86:chordDown>=2?.95:0;
+ const d3ChordGain=d3ChordDown>=4?.92:1;
 
  const rawScore=[];
  for(let i=0;i<5;i++){
-   // Physical downward guard: fingertip ITSELF must move DOWN (never triggers on palm lift).
-   if(absVel[i]<velThresh[i]*.38||absTravel[i]<travelThresh[i]*.38){rawScore.push(0);continue}
-   const activeInChord=chordGain&&rawRelTravel[i]>=travelThresh[i]*.35&&rawRelVel[i]>=velThresh[i]*.30;
-   const effTravel=activeInChord?Math.max(relTravel[i],absTravel[i]*chordGain):relTravel[i];
-   const effVel=activeInChord?Math.max(relVel[i],absVel[i]*chordGain):relVel[i];
-   rawScore.push(Math.min(effTravel/travelThresh[i],effVel/velThresh[i]));
+   // 2D score: fingertip ITSELF must move physically downward (+rawY).
+   let sc2=0;
+   if(absVel[i]>=velThresh[i]*.38&&absTravel[i]>=travelThresh[i]*.38){
+     const activeInChord=chordGain&&rawRelTravel[i]>=travelThresh[i]*.35&&rawRelVel[i]>=velThresh[i]*.30;
+     const effTravel=activeInChord?Math.max(relTravel[i],absTravel[i]*chordGain):relTravel[i];
+     const effVel=activeInChord?Math.max(relVel[i],absVel[i]*chordGain):relVel[i];
+     sc2=Math.min(effTravel/travelThresh[i],effVel/velThresh[i]);
+   }
+   // 3D metric palm-normal score: catches straight-down foreshortened taps on steep top-down
+   // cameras while muting whenever the fingertip is visibly moving UP in 2D.
+   let sc3=0;
+   if(has3D&&absVel[i]>=-velThresh[i]*.18&&rawD3Vel[i]>0){
+     sc3=Math.min((d3Travel[i]*d3ChordGain)/d3TravelThresh[i],(d3Vel[i]*d3ChordGain)/d3VelThresh[i]);
+   }
+   // Cooperative fusion: if both 2D and 3D confirm a downward strike simultaneously, boost gently.
+   const coop=(sc2>.35&&sc3>.35)?.72*(sc2+sc3):0;
+   rawScore.push(Math.max(sc2,sc3,coop));
  }
 
  // Chord-safe neighbor suppression: NEVER suppress any finger >= 1.20; only suppress weak
@@ -2159,30 +2220,34 @@ function prepareStroke(tr,hand,now,profile=null){
    return sc;
  });
 
- return {pos,absX,absY,rawVel:absVel,travel:relTravel,vel:relVel,score,travelThresh,velThresh};
+ return {pos,absX,absY,rawVel:absVel,travel:relTravel,vel:relVel,has3D,d3Pos,d3Vel:rawD3Vel,d3TravelThresh,d3VelThresh,score,travelThresh,velThresh};
 }
 function checkFinger(f,i,id,p,now,st,x,y){
  const pos=st.pos[i],ax=st.absX[i],ay=st.absY[i],rawVel=st.rawVel[i],sc=st.score[i];
  const travelThresh=st.travelThresh[i],velThresh=st.velThresh[i];
+ const has3D=st.has3D,d3=st.d3Pos[i],d3Vel=st.d3Vel[i];
+ const d3TravelThresh=st.d3TravelThresh[i],d3VelThresh=st.d3VelThresh[i];
  f.charge=clamp(sc,0,1);
- f.lifting=!f.lock&&rawVel<-velThresh*.45;
+ f.lifting=!f.lock&&(rawVel<-velThresh*.45||(has3D&&d3Vel<-d3VelThresh*.45));
 
  if(p){f.lastValidKey=p;f.lastValidAt=now}
 
- // Hold note while fingertip stays down; release cleanly the moment it lifts back up or leaves key.
+ // Hold note while fingertip stays down; release cleanly the moment it lifts back up (2D or 3D) or leaves key.
  if(f.lock){
    f.lockLow=Math.max(f.lockLow,ay);
-   const lifted=(f.lockLow-ay)>=travelThresh*.45||rawVel<=-velThresh*.50;
+   if(has3D)f.lockLow3D=Math.max(f.lockLow3D??d3,d3);
+   const lifted2D=(f.lockLow-ay)>=travelThresh*.45||rawVel<=-velThresh*.50;
+   const lifted3D=has3D&&((f.lockLow3D-d3)>=d3TravelThresh*.45||d3Vel<=-d3VelThresh*.50);
    const movedOff=!p||(Math.abs(p-f.key)>1&&Math.abs(x-(f.lockX??x))>unit*.7);
-   if(lifted||movedOff||now-f.last>1100){
+   if(lifted2D||lifted3D||movedOff||now-f.last>1100){
      releaseNote(id);
      f.lock=false;f.rearmAfter=now+85;
-     f.hist=[{t:now,p:pos,ax,ay}];
+     f.hist=[{t:now,p:pos,ax,ay,d3}];
    }
    return;
  }
 
- // Preserve black-key aim as the fingertip begins dipping down.
+ // Preserve aimed key (both black and white) as the fingertip begins dipping down so fast strikes don't drift.
  if(sc>=.35&&(now-(f.aimAt||0)>260||!f.aimKey)){
    f.aimKey=p;f.aimX=x;f.aimAt=now;
  }else if(sc<.20){
@@ -2191,12 +2256,13 @@ function checkFinger(f,i,id,p,now,st,x,y){
 
  // Fire immediately on crisp downward fingertip tap impulse!
  if(sc>=1&&now>=(f.rearmAfter||0)&&now-f.last>=85){
-   const aimedBlack=f.aimKey&&keys[f.aimKey]?.black&&Math.abs(x-f.aimX)<unit*.38;
-   let pitch=aimedBlack?f.aimKey:(p||f.aimKey);
+   const aimMargin=keys[f.aimKey]?.black?unit*.38:unit*.32;
+   const aimedKey=f.aimKey&&Math.abs(x-f.aimX)<aimMargin;
+   let pitch=aimedKey?f.aimKey:(p||f.aimKey);
    if(!pitch&&now-f.lastValidAt<160)pitch=f.lastValidKey;
    if(!pitch){outsideTap=now;return}
-   f.lock=true;f.lockLow=ay;f.lockX=x;f.last=now;f.key=pitch;
-   f.hist=[{t:now,p:pos,ax,ay}];f.aimKey=undefined;
+   f.lock=true;f.lockLow=ay;f.lockLow3D=d3;f.lockX=x;f.last=now;f.key=pitch;
+   f.hist=[{t:now,p:pos,ax,ay,d3}];f.aimKey=undefined;
    const velMidi=clamp(Math.round(72+Math.min(1,(sc-1)/1.4)*44),68,118);
    pressNote(id,pitch,velMidi);
    if(pressed.has(id)){
@@ -2303,7 +2369,7 @@ function trackHands(points,now=performance.now(),worlds=[],sides=[],upright=fals
    const dt=clamp((now-(tr.time??(now-33)))/1000,.012,.14);
    seen.add(tr);
    const model=smoothModel(tr,rawModel,dt);
-   const hand=describeHand(model,sideLabel,tr,upright);
+   const hand=describeHand(model,sideLabel,tr,upright,worlds[idx]||null,dt);
    describedHands.push(hand);
    if(surfaceScan){
      hand.fingers.forEach(fg=>surfaceScan.samples.push(fg.rawY));
@@ -2397,7 +2463,7 @@ function getLiveGpuTracker(){
        {
          baseOptions:{modelAssetBuffer:unpack(scanAssets[2]),delegate:'GPU'},
          numHands:2,runningMode:'VIDEO',
-         minTrackingConfidence:.40,minHandPresenceConfidence:.45,minHandDetectionConfidence:.55
+         minTrackingConfidence:.5,minHandPresenceConfidence:.5,minHandDetectionConfidence:.5
        }
      );
    }finally{URL.revokeObjectURL(js);URL.revokeObjectURL(wasm)}
@@ -2406,7 +2472,7 @@ function getLiveGpuTracker(){
 }
 
 function runVision(token){
- let switched=false;
+ let directStarted=false,cpuFallback=false;
  const receive=(points,time,worlds=[],sides=[],delegate='',upright=false)=>{
    if(token!==camEpoch)return;
    busy=false;const now=performance.now(),ms=now-time;
@@ -2417,83 +2483,108 @@ function runVision(token){
    watchdog=setTimeout(()=>{if(token===camEpoch)trackHands([],performance.now()+210)},700);
  };
 
- function startWorkerVision(){
-   if(token!==camEpoch||switched)return;
-   switched=true;
+ async function startCpuBackup(error){
+   if(token!==camEpoch||cpuFallback)return;
+   cpuFallback=true;console.warn('Using main-thread CPU detector',String(error));
+   worker?.terminate();worker=null;
    cancelAnimationFrame(camFrame);if(frameTicket!=null)feed.cancelVideoFrameCallback?.(frameTicket);
-   busy=false;
-   const url=URL.createObjectURL(new Blob([visionWorker],{type:'text/javascript'}));
-   const w=worker=new Worker(url);URL.revokeObjectURL(url);
-   let fallback=false;
-   async function backup(error){
-     if(token!==camEpoch||fallback)return;
-     fallback=true;console.warn('Using main-thread CPU detector',String(error));w.terminate();worker=null;
-     cancelAnimationFrame(camFrame);if(frameTicket!=null)feed.cancelVideoFrameCallback?.(frameTicket);
-     busy=false;visionDelegate='CPU';
-     try{
-       const detector=await window.getHandDetector();if(token!==camEpoch)return;
-       const small=document.createElement('canvas'),s=small.getContext('2d');
-       small.width=Math.min(320,feed.videoWidth);small.height=Math.round(small.width*feed.videoHeight/feed.videoWidth);
-       calibrationText();$('calibrate').disabled=false;if($('setSurface'))$('setSurface').disabled=false;
-       videoLoop(token,time=>{
-         const {src,upright}=trackerSource();
-         s.drawImage(src,0,0,small.width,small.height);
-         try{
-           const res=detector.detect(small);
-           receive(res.landmarks||[],time,res.worldLandmarks||[],(res.handedness||[]).map(h=>h?.[0]?.categoryName||''),'CPU',upright);
-         }catch{resetAir();$('camNote').textContent='Tracking unavailable. Try restarting camera.'}
-       });
-     }catch{if(token===camEpoch)$('camNote').textContent='Video only. Enable hardware acceleration and try Chrome.'}
-   }
-   w.onerror=e=>backup(e.message);
-   let lastUpright=false;
-   w.onmessage=({data})=>{
-     if(token!==camEpoch||fallback)return;
-     if(data.error)return backup(data.error);
-     if(data.ready){
-       visionDelegate=(data.delegate||'CPU')+' (worker)';
-       calibrationText();$('calibrate').disabled=false;if($('setSurface'))$('setSurface').disabled=false;
-       const width=Math.min(320,feed.videoWidth),height=Math.round(width*feed.videoHeight/feed.videoWidth);
-       videoLoop(token,time=>{
-         const {src,upright}=trackerSource();
-         lastUpright=upright;
-         createImageBitmap(src,{resizeWidth:width,resizeHeight:height,resizeQuality:'medium'}).then(frame=>{
-           if(token!==camEpoch||fallback){frame.close();return}
-           w.postMessage({frame,time},[frame]);
-         }).catch(backup);
-       });
-     }else receive(data.points||[],data.time,data.world||[],data.sides||[],(data.delegate||'CPU')+' (worker)',lastUpright);
-   };
-   w.postMessage({assets:scanAssets});
+   busy=false;visionDelegate='CPU';
+   try{
+     const detector=await window.getHandDetector();if(token!==camEpoch)return;
+     const small=document.createElement('canvas'),s=small.getContext('2d');
+     small.width=Math.min(416,feed.videoWidth||640);small.height=Math.round(small.width*(feed.videoHeight||360)/(feed.videoWidth||640));
+     calibrationText();$('calibrate').disabled=false;if($('setSurface'))$('setSurface').disabled=false;
+     videoLoop(token,time=>{
+       const {src,upright}=trackerSource();
+       s.drawImage(src,0,0,small.width,small.height);
+       try{
+         const res=detector.detect(small);
+         receive(res.landmarks||[],time,res.worldLandmarks||[],(res.handedness||[]).map(h=>h?.[0]?.categoryName||''),'CPU',upright);
+       }catch{resetAir();$('camNote').textContent='Tracking unavailable. Try restarting camera.'}
+     });
+   }catch{if(token===camEpoch)$('camNote').textContent='Video only. Enable hardware acceleration and try Chrome.'}
  }
 
- // Primary path: Direct GPU inference on native 16:9 HD video (or clean unmodified upright 180° flip).
- getLiveGpuTracker().then(tracker=>{
-   if(token!==camEpoch)return;
-   visionDelegate='GPU (direct)';
-   calibrationText();$('calibrate').disabled=false;if($('setSurface'))$('setSurface').disabled=false;
-   let gpuFrames=0;
-   videoLoop(token,time=>{
-     try{
-       const t0=performance.now();
-       const {src,upright}=trackerSource();
-       const res=tracker.detectForVideo(src,liveGpuClock=Math.max(liveGpuClock+1,Math.round(t0)));
-       gpuFrames++;
-       receive(res.landmarks||[],t0,res.worldLandmarks||[],(res.handedness||[]).map(h=>h?.[0]?.categoryName||''),'GPU (direct)',upright);
-       if(gpuFrames===18&&avgMs>65){
-         console.warn('Direct GPU slow ('+Math.round(avgMs)+'ms), switching to background worker');
-         startWorkerVision();
+ function startDirectGpu(fallbackToWorker){
+   if(token!==camEpoch||directStarted)return Promise.resolve(false);
+   directStarted=true;
+   return getLiveGpuTracker().then(tracker=>{
+     if(token!==camEpoch)return false;
+     worker?.terminate();worker=null;
+     cancelAnimationFrame(camFrame);if(frameTicket!=null)feed.cancelVideoFrameCallback?.(frameTicket);
+     busy=false;avgMs=0;
+     visionDelegate='GPU (direct)';
+     calibrationText();$('calibrate').disabled=false;if($('setSurface'))$('setSurface').disabled=false;
+     videoLoop(token,time=>{
+       try{
+         const t0=performance.now();
+         const {src,upright}=trackerSource();
+         const res=tracker.detectForVideo(src,liveGpuClock=Math.max(liveGpuClock+1,Math.round(t0)));
+         receive(res.landmarks||[],t0,res.worldLandmarks||[],(res.handedness||[]).map(h=>h?.[0]?.categoryName||''),'GPU (direct)',upright);
+       }catch(err){
+         console.warn('Direct GPU tracking failed',err);
+         liveGpuTrackerPromise=null;
+         startCpuBackup(err);
        }
-     }catch(err){
-       console.warn('Direct GPU tracking failed, switching to background worker',err);
-       liveGpuTrackerPromise=null;
-       startWorkerVision();
-     }
+     });
+     return true;
+   }).catch(err=>{
+     directStarted=false;
+     console.warn('Direct GPU unavailable',err);
+     if(fallbackToWorker)fallbackToWorker();
+     else startCpuBackup(err);
+     return false;
    });
- }).catch(err=>{
-   console.warn('Direct GPU unavailable, using background worker',err);
-   startWorkerVision();
- });
+ }
+
+ // Primary path (v34): Off-main-thread Web Worker GPU tracker (640px crisp + off-thread 180° flip),
+ // keeping the UI, Three.js hands, and Web Audio 100% stall-free. Automatically promotes to
+ // main-thread GPU (direct) if the browser lacks Web Worker WebGL2, or falls back cleanly to CPU.
+ const url=URL.createObjectURL(new Blob([visionWorker],{type:'text/javascript'}));
+ const w=worker=new Worker(url);URL.revokeObjectURL(url);
+ let workerFrames=0,workerDelegate='CPU',workerLoopActive=false;
+ function beginWorkerLoop(delegate){
+   if(token!==camEpoch||worker!==w||workerLoopActive)return;
+   workerLoopActive=true;
+   workerDelegate=delegate||'CPU';
+   visionDelegate=workerDelegate+' (worker)';
+   calibrationText();$('calibrate').disabled=false;if($('setSurface'))$('setSurface').disabled=false;
+   const targetW=workerDelegate==='GPU'?640:480;
+   videoLoop(token,time=>{
+     const vw=feed.videoWidth||960,vh=feed.videoHeight||540;
+     const width=Math.min(targetW,vw),height=Math.round(width*vh/vw);
+     const bmp=width<vw?createImageBitmap(feed,{resizeWidth:width,resizeHeight:height,resizeQuality:'medium'}):createImageBitmap(feed);
+     bmp.then(frame=>{
+       if(token!==camEpoch||worker!==w){frame.close();return}
+       w.postMessage({frame,time,flipX,flipY},[frame]);
+     }).catch(err=>{
+       console.warn('Worker bitmap transfer failed',err);
+       startDirectGpu();
+     });
+   });
+ }
+ w.onerror=e=>startDirectGpu(()=>startCpuBackup(e.message));
+ w.onmessage=({data})=>{
+   if(token!==camEpoch||worker!==w)return;
+   if(data.error)return startDirectGpu(()=>startCpuBackup(data.error));
+   if(data.ready){
+     if(data.delegate==='GPU'){
+       beginWorkerLoop('GPU');
+     }else{
+       // Browser lacks WebGL2 inside Web Workers -> prefer main-thread GPU (direct) over worker CPU.
+       startDirectGpu(()=>beginWorkerLoop('CPU'));
+     }
+     return;
+   }
+   workerFrames++;
+   const del=data.delegate||'CPU';
+   receive(data.points||[],data.time,data.world||[],data.sides||[],del+' (worker)',!!data.upright);
+   if(workerFrames===18&&del==='GPU'&&avgMs>75){
+     console.warn('Worker GPU slow ('+Math.round(avgMs)+'ms), switching to direct GPU');
+     startDirectGpu();
+   }
+ };
+ w.postMessage({assets:scanAssets});
 }
 async function startFeed(){
  init().catch(()=>notify('Click Test sound to enable audio.'));
@@ -2501,7 +2592,7 @@ async function startFeed(){
  const requestedView=$('orientation').value;
  $('webcam').textContent='Cancel';
  try{
-   const stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:id?{exact:id}:undefined,width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}},audio:false});
+   const stream=await navigator.mediaDevices.getUserMedia({video:{deviceId:id?{exact:id}:undefined,width:{ideal:960},height:{ideal:540},frameRate:{ideal:60}},audio:false});
    if(token!==camEpoch||!live){stream.getTracks().forEach(t=>t.stop());return}
    media=stream;feed.srcObject=stream;await feed.play();if(token!==camEpoch)return;
    table=true;main.classList.add('table');layout();render();$('calibrate').disabled=true;if($('setSurface'))$('setSurface').disabled=true;$('webcam').textContent='Stop camera';
