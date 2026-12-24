@@ -2,13 +2,14 @@
 
 Play music, visualize realistic 3D hand movements, and play directly on your table or in the air using your webcam.
 
-**Current version: `v31`**
+**Current version: `v32`**
 
 ## Versions
 
 | Version | Tag | Highlights |
 | --- | --- | --- |
-| **v31** *(Current)* | `v31` | **Fixed reversed/inside-out 3D hands**: preserved the GLB forearm rest quaternion in world space before applying subtle 3D wrist roll/dip/yaw, and switched the translucent glass shader to Z-buffered single-shell premultiplied alpha so both hands render smoothly right-side up with zero hollow artifacts. |
+| **v32** *(Current)* | `v32` | **Clean original `v28` layout & score + 3D glass hand texture & 3D finger movement**: restored the original full-size grand staff, matching blue/teal hand colors, and clean upright hand orientation (no wrist twist) while keeping the translucent icy-blue Fresnel glass hand texture, warm golden pressed-fingertip glow, subtle 8° 3D depth angle, and expressive 3D finger lift/strike movement. |
+| **v31** | `v31` | Fixed reversed/inside-out 3D hands by preserving the GLB forearm rest quaternion and switching to Z-buffered single-shell premultiplied Fresnel glass rendering. |
 | **v30** | `v30` | Restored clean light studio background & UI, upgraded 3D hands to an oblique ~16° pianist-POV camera, sculpted Fresnel glass shading, fingertip contact shadows, and expressive 3D pianist movement. |
 | **v29** | `v29` | Introduced translucent glass 3D hands, synchronized RH / LH numbered notation, glowing cyan pedals, and upgraded HD `1280×720` upright webcam tracking with magnetic key-border hysteresis. |
 | **v28** | `v28` | Restored clean direct GPU tracking, recalibrated responsive downward velocity tap thresholds, and added **Desk surface** mode (`Set surface`). |

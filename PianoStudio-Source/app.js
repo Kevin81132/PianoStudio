@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id), clamp=(n,l,h)=>Math.max(l,Math.min(n,h)
 function after(arr,t,key='t'){let l=0,h=arr.length;while(l<h){let m=(l+h)>>1;if(arr[m][key]<=t)l=m+1;else h=m}return l}
 let timer,live=false,repeating=false;
 function notify(s){$('msg').textContent=s;$('msg').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('msg').hidden=true,5500)}
-const keys=[],colors=['#ff942e','#4686ee'];let whites=0;
+const keys=[],colors=['#67a6ff','#50d5b9'];let whites=0;
 for(let p=21;p<=108;p++){let black=[1,3,6,8,10].includes(p%12);keys[p]={p,black,x:black?whites:whites++ +.5}}
 const presets=['Ode to Joy','Twinkle, Twinkle, Little Star','Jingle Bells'];
 function preset(id){
@@ -545,16 +545,14 @@ function engrave(start,paper){
  chunks.push({bar,parts,width});total+=width
  }
  W=Math.max(total,W);paper.replaceChildren();
- let renderer=new V.Renderer(paper,V.Renderer.Backends.SVG);renderer.resize(W,330);
+ let renderer=new V.Renderer(paper,V.Renderer.Backends.SVG);renderer.resize(W,260);
  let ctx=renderer.getContext(),svg=paper.firstChild;
- svg.setAttribute('viewBox','0 0 '+W+' 330');ctx.setFillStyle('#242837').setStrokeStyle('#242837');
+ svg.setAttribute('viewBox','0 0 '+W+' 260');ctx.setFillStyle('#242837').setStrokeStyle('#242837');
  let x=25,points=[],prev=[null,null];
- const jianpuDegree=['1','#1','2','#2','3','4','#4','5','#5','6','#6','7'];
- const cipherMarks=[];
  for(let [k,{bar,parts,width}] of chunks.entries()){
  let bw=(W-45)*width/total,staves=[],voices=[],beams=[],marks=[],ties=[];
  for(let h of [1,0]){
- let clef=h?'treble':'bass',stave=new V.Stave(x,h?18:124,bw);
+ let clef=h?'treble':'bass',stave=new V.Stave(x,h?18:130,bw);
  if(!k)stave.addClef(clef);
  if(!k||bar.n!==chunks[k-1].bar.n||bar.d!==chunks[k-1].bar.d)stave.addTimeSignature(bar.n+'/'+bar.d);
  stave.setContext(ctx).draw();staves.push(stave);
@@ -580,11 +578,10 @@ function engrave(start,paper){
  for(const m of marks){
    const noteX=m.tick.getAbsoluteX()+5;
    points.push({b:m.b,x:noteX});
-   if(m.ns.length)cipherMarks.push({x:noteX,h:m.h,ns:m.ns});
    if($('digits').checked && m.ns.length===1 && m.ns[0].f!=null && m.ns[0].b>=m.b-.12 && m.ns[0].b<m.b+.13){
-     const y=m.h ? Math.min(40,m.tick.getYs()[0]-42) : Math.max(222,m.tick.getYs()[0]+42);
+     const y=m.h ? Math.min(42,m.tick.getYs()[0]-43) : Math.max(230,m.tick.getYs()[0]+44);
      ctx.save();
-     ctx.setFont('Arial',10,'bold').setFillStyle(m.h?'#087866':'#c86300');
+     ctx.setFont('Arial',10,'bold').setFillStyle(m.h?'#087866':'#275da6');
      ctx.fillText(String(m.ns[0].f+1),noteX-3,y);
      ctx.restore();
    }
@@ -594,29 +591,11 @@ function engrave(start,paper){
  ctx.save();ctx.setFont('Arial',10,'bold').setFillStyle('#81848e');ctx.fillText(String(start+k+1),x+3,24);ctx.restore();
  x+=bw
  }
- // Synchronized RH / LH numbered cipher notation (Jianpu 1-7) strip below grand staff
- let cipherSvg='<g font-family="system-ui,sans-serif" font-size="11" font-weight="600" text-anchor="middle">';
- cipherSvg+='<line x1="20" y1="246" x2="'+(W-20)+'" y2="246" stroke="#d5e1df" stroke-width="1"/>';
- cipherSvg+='<text x="14" y="270" fill="#087866" font-size="9" text-anchor="start">RH</text>';
- cipherSvg+='<text x="14" y="302" fill="#c86300" font-size="9" text-anchor="start">LH</text>';
- for(const cm of cipherMarks){
-   const baseY=cm.h?270:302;
-   const shown=cm.ns.slice(0,3);
-   shown.forEach((n,idx)=>{
-     const deg=jianpuDegree[n.p%12],oct=Math.floor(n.p/12)-5;
-     const ny=baseY+(shown.length>1?(idx-(shown.length-1)/2)*11:0);
-     cipherSvg+='<text x="'+cm.x.toFixed(1)+'" y="'+ny.toFixed(1)+'" fill="'+(cm.h?'#1b3545':'#8c4300')+'">'+deg+'</text>';
-     if(oct>0)cipherSvg+='<circle cx="'+cm.x.toFixed(1)+'" cy="'+(ny-10).toFixed(1)+'" r="1.2" fill="'+(cm.h?'#087866':'#c86300')+'"/>';
-     if(oct<0)cipherSvg+='<circle cx="'+cm.x.toFixed(1)+'" cy="'+(ny+3.5).toFixed(1)+'" r="1.2" fill="'+(cm.h?'#087866':'#c86300')+'"/>';
-   });
- }
- cipherSvg+='</g>';
- svg.insertAdjacentHTML('beforeend',cipherSvg);
  points=[...new Map(points.map(p=>[p.b,p])).values()].sort((a,b)=>a.b-b.b);
  points.push({b:chunks.at(-1).bar.end,x});
- svg.insertAdjacentHTML('beforeend','<g><rect x="-10" y="34" width="20" height="280" rx="5" fill="#13cba0" opacity=".15"/><path stroke="#10af8b" stroke-width="2" d="M-10 34v280"/><path fill="#10af8b" d="M-16 27h12l-6 8z"/></g>');
+ svg.insertAdjacentHTML('beforeend','<g><rect x="-10" y="34" width="20" height="203" rx="5" fill="#13cba0" opacity=".17"/><path stroke="#10af8b" stroke-width="2" d="M-10 34v203"/><path fill="#10af8b" d="M-16 27h12l-6 8z"/></g>');
  const bounds=svg.getBBox(),top=Math.min(0,bounds.y-5);
- svg.setAttribute('viewBox','0 '+top+' '+W+' '+(Math.max(330,bounds.y+bounds.height+5)-top));
+ svg.setAttribute('viewBox','0 '+top+' '+W+' '+(Math.max(260,bounds.y+bounds.height+5)-top));
  return {start,end:start+chunks.length,points,cursor:svg.lastChild,svg}
 }
 const canvas=$('piano'),ctx=canvas.getContext('2d'),layer=document.createElement('canvas'),pen=layer.getContext('2d');
@@ -661,19 +640,13 @@ function draw(t){
  box(ctx,8,topY-5,W-16,6,1,'#963d52');
  for(let black of [false,true])for(let key of keys.slice(21)){
  if(key.black!==black||key.x<=left||key.x>=left+count)continue;
- let x=10+(key.x-left)*unit,h=kh*(black?.615:1),w=unit*(black?.612:1)-1.4,y=topY,hand=active.get(key.p),on=hand!=null,lit=live&&isDown(key.p)?'#ffaa33':colors[hand];
+ let x=10+(key.x-left)*unit,h=kh*(black?.615:1),w=unit*(black?.612:1)-1.4,y=topY,hand=active.get(key.p),on=hand!=null,lit=live&&isDown(key.p)?'#ffbb5a':colors[hand];
  let dep=on?Math.min(5,unit*.1):0,edge=black?6:8;
- ctx.save();ctx.translate(x,y);if(table)ctx.globalAlpha=on?.74:black?.62:.35;
+ ctx.save();ctx.translate(x,y);if(table)ctx.globalAlpha=on?.72:black?.62:.35;
  if(black){ctx.shadowColor='#080819a0';ctx.shadowBlur=6;ctx.shadowOffsetY=5}
- box(ctx,-w/2,0,w,h+edge,3,black?'#090a0f':on?(hand?'#2b60b8':'#b85400'):'#a3a4aa');
+ box(ctx,-w/2,0,w,h+edge,3,black?'#090a0f':on?hand?'#138b7a':'#3873b1':'#a3a4aa');
  ctx.shadowColor='transparent';
- let fill=on
-   ?(hand&&!(live&&isDown(key.p))
-     ?gradient(ctx,0,0,0,h,'#dceaff','#6ba6ff','#3a78dc')
-     :gradient(ctx,0,0,0,h,'#ffdf94','#ff9933','#e06600'))
-   :black
-     ?gradient(ctx,-w/2,0,w/2,0,'#14151e','#343640','#272933','#111219')
-     :gradient(ctx,0,0,0,h,'#aaaab1','#f6f6f6','#fffef9');
+ let fill=on?gradient(ctx,0,0,0,h,'#ffffff',lit,lit):black?gradient(ctx,-w/2,0,w/2,0,'#14151e','#343640','#272933','#111219'):gradient(ctx,0,0,0,h,'#aaaab1','#f6f6f6','#fffef9');
  box(ctx,-w/2,0,w,h+dep,3,fill);
  if(black){box(ctx,-w*.41,h-5+dep,w*.82,3,1,on?'#ffffff88':'#52525e')}
  if(!black&&(table||key.p%12===0||on)&&unit>14){
@@ -1136,9 +1109,9 @@ function paintHand(h,pose){
  const start = clamp(x-width/2,0,W-width);
  const crop = [start*dpr,0,width*dpr,H*dpr,start,0,width,H];
  ctx.save();
- ctx.globalAlpha=.48;
- ctx.shadowColor=colors[h];
- ctx.shadowBlur=unit*.23;
+ ctx.globalAlpha=.46;
+ ctx.shadowColor='#4b79ab';
+ ctx.shadowBlur=unit*.20;
  ctx.drawImage(layer,...crop);
  ctx.restore();
  // Subtract a shifted copy to leave a thin illuminated rim on the outside.

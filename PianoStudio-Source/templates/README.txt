@@ -1,4 +1,12 @@
-PIANO STUDIO 31 (v31)
+PIANO STUDIO 32 (v32)
+
+WHAT'S NEW IN v32
+- Restored the clean original grand staff, matching blue/teal key colors,
+  and natural upright hand posture from v28.
+- Kept the translucent icy-blue holographic glass hand texture (with
+  frosted rims and warm golden fingertip glow on key press) plus
+  expressive 3D finger arches, pre-lift strike arcs, and a subtle 8°
+  3D viewing angle.
 
 WHAT'S NEW IN v31
 - Fixed reversed/inside-out 3D hands: preserved each GLB hand's exported

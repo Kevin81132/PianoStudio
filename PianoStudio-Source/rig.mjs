@@ -139,10 +139,9 @@ async function makeRig(scene,encoded,h,sites) {
 
 export async function setup(assets){
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:false});
- // Oblique ~16° pianist-POV orthographic camera: shows genuine 3D finger arches,
- // raised knuckles, and visible vertical lift/strike motion while keeping the y=0
- // keybed plane 100% pixel-aligned with every piano key!
- const tilt=0.28, cosT=Math.cos(tilt), sinT=Math.sin(tilt);
+ // Subtle 8° pianist-POV angle keeps the exact familiar v28 hand posture & 1-to-1 key alignment
+ // while making 3D finger arches and vertical lift/press motion clearly visible!
+ const tilt=0.14, cosT=Math.cos(tilt), sinT=Math.sin(tilt);
  const camera=new T.OrthographicCamera(0,1,0,-1,.01,4);
  camera.position.set(0,cosT,sinT);
  camera.up.set(0,0,-1);
@@ -205,46 +204,32 @@ export async function setup(assets){
      lastSize=size;
    }
    const marks=[];
-   const deltaQ=quat(), deltaE=new T.Euler();
    hands.forEach(({model,wrist,wristWorldRest,wristParentInv,chains},h)=>{
      const pose=poses[h];
      model.visible=!!pose;
      if(!pose)return;
-     // Apply gentle 3D pianist wrist roll/dip/yaw ON TOP of the GLB rest quaternion
-     // in world space so the hand always stays naturally oriented and upright!
-     const dir=h?1:-1;
-     let pressSum=0,biasSum=0,weightSum=0;
-     pose.tips.forEach((tip,f)=>{
-       const w=tip.contact?1.4:tip.press*.8+.15;
-       pressSum+=tip.press;
-       biasSum+=((tip.x-pose.center)*dir)*w;
-       weightSum+=w;
-     });
-     const avgPress=pressSum/5;
-     const roll=limit(-(biasSum/Math.max(1,weightSum))*dir*.045,-.12,.12);
-     const pitchDip=limit((avgPress-.2)*.10,-.05,.08);
-     const yaw=limit(((h?34:18)-pose.center)*.006,-.10,.10);
-     deltaQ.setFromEuler(deltaE.set(pitchDip,yaw,roll,'YXZ'));
+     // Keep the exact clean upright GLB hand orientation (never twisted or reversed),
+     // with natural vertical wrist arch and expressive 3D finger lift & strike motion.
      const x0=10+(pose.center-left)*unit;
-     wrist.position.set(x0/px,.050+(pose.arch||0)-avgPress*.006,0);
-     wrist.quaternion.copy(wristParentInv).multiply(deltaQ).multiply(wristWorldRest);
+     wrist.position.set(x0/px,.046+(pose.arch||0),0);
+     wrist.quaternion.copy(wristParentInv).multiply(wristWorldRest);
      model.updateMatrixWorld(true);
      const targets=chains.map((chain,f)=>{
        const tip=pose.tips[f];
        const root=chain.bones[0].getWorldPosition(vec());
        const x=(10+(tip.x-left)*unit)/px;
-       // Higher arched 3D hover & expressive lift arcs so vertical finger strokes pop in 3D!
-       const height=chain.radius+.013*tip.black+.025*(1-tip.press)+.020*tip.lift;
+       // Arched 3D hover & expressive lift arcs so every finger stroke moves clearly in 3D!
+       const height=chain.radius+.012*tip.black+.024*(1-tip.press)+.022*tip.lift;
        const horizontal=x-root.x;
        const lateralSq=horizontal**2+(height-root.y)**2;
        const maxForward=Math.sqrt(Math.max(.00016,chain.total**2-lateralSq));
-       const minForward=Math.sqrt(Math.max(.00010,(chain.total*(f===0 ? .767 : .54))**2-lateralSq));
+       const minForward=Math.sqrt(Math.max(.00010,(chain.total*(f===0 ? .767 : .55))**2-lateralSq));
        const keyDepth=Math.max(.71,(WHITE_TIP_Y[f+1]-PIANO_KEYS_Y)/PIANO_WHITE_KEY_H);
        const blackDepth=.615*(BLACK_TIP_Y[f+1]-PIANO_KEYS_Y)/PIANO_BLACK_KEY_H;
        const y=(topY+kh*(keyDepth+(blackDepth-keyDepth)*tip.black)+tip.press*Math.min(5,unit*.1))/px;
        return {root,x,height,y,maxForward,minForward,tip};
      });
-     let z=(topY+kh*.77)/px+.134;
+     let z=(topY+kh*.77)/px+.136;
      for (const q of targets) {
        const bound=q.y-q.root.z+q.maxForward-.001;
        z=Math.min(z,bound+.038*(1-q.tip.intent));
