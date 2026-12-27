@@ -2,13 +2,14 @@
 
 Play music, visualize realistic 3D hand movements, and play directly on your table or in the air using your webcam.
 
-**Current version: `v34`**
+**Current version: `v35`**
 
 ## Versions
 
 | Version | Tag | Highlights |
 | --- | --- | --- |
-| **v34** *(Current)* | `v34` | **Off-main-thread Worker GPU + Hybrid 3D Metric Palm-Normal Tap Engine**: upgraded Web Worker GPU pipeline with `0.5 / 0.5 / 0.5` confidences, cloned `modelAssetBuffer` mid-session CPU fallback, and off-thread 180° `OffscreenCanvas` rotation; fused MediaPipe's metric 3D `worldLandmarks` palm-normal depth (in cm) with physical 2D fingertip velocity so steep top-down laptop cameras detect straight-down presses reliably with zero lift/sideways false notes, plus black & white key strike-aim lock. |
+| **v35** *(Current)* | `v35` | **Simplified `1–7` piano key numbering**: numbers white keys `1`–`7` and black keys `♯1`–`♯6` with Jianpu octave dots above/below (Middle C highlighted in teal) in Demo, Play, and Camera modes, plus a **1–7 keys** toggle to switch back to letter names (`C4`) anytime. |
+| **v34** | `v34` | Off-main-thread Worker GPU + Hybrid 3D Metric Palm-Normal Tap Engine: upgraded Web Worker GPU pipeline with `0.5 / 0.5 / 0.5` confidences, cloned `modelAssetBuffer` mid-session CPU fallback, and off-thread 180° `OffscreenCanvas` rotation; fused MediaPipe's metric 3D `worldLandmarks` palm-normal depth (in cm) with physical 2D fingertip velocity plus black & white key strike-aim lock. |
 | **v33** | `v33` | Distinct Left/Right glass hand colors & balanced brightness: left hand renders in deeper sapphire-blue translucent glass and right hand in deeper emerald-teal translucent glass (matching the Left/Right legend), with toned-down 3D lighting and softer key-press glow so the hands never look overly bright. |
 | **v32** | `v32` | Clean original `v28` grand staff, matching blue/teal hand colors, and clean upright hand orientation with translucent glass hand texture, subtle 8° 3D depth angle, and expressive 3D finger lift/strike movement. |
 | **v31** | `v31` | Fixed reversed/inside-out 3D hands by preserving the GLB forearm rest quaternion and switching to Z-buffered single-shell premultiplied Fresnel glass rendering. |

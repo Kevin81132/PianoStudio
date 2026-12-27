@@ -627,6 +627,29 @@ function layout(){
 }
 function box(c,x,y,w,h,r,fill){c.fillStyle=fill;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
 function gradient(c,x,y,a,b,...colors){let g=c.createLinearGradient(x,y,a,b);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g}
+const jianpuMap=[
+ {n:'1',s:false},{n:'1',s:true},{n:'2',s:false},{n:'2',s:true},{n:'3',s:false},
+ {n:'4',s:false},{n:'4',s:true},{n:'5',s:false},{n:'5',s:true},{n:'6',s:false},{n:'6',s:true},{n:'7',s:false}
+];
+function drawJianpuLabel(c,p,yBase,fs,color,isBlack=false){
+ const info=jianpuMap[p%12];
+ const octShift=Math.floor(p/12)-5; // C4-B4 => 0, C5-B5 => +1, C3-B3 => -1
+ const dots=Math.min(3,Math.abs(octShift));
+ const dr=clamp(fs*(isBlack?.10:.115),1.1,2.0);
+ const shiftY=octShift<0&&dots>=2?(dots-1)*dr*1.4:0;
+ const ty=yBase-shiftY;
+ c.fillStyle=color;
+ c.textAlign='center';
+ c.font=(isBlack?'600 ':(p===60||info.n==='1'?'700 ':'600 '))+fs+'px system-ui';
+ c.fillText((info.s?'♯':'')+info.n,0,ty);
+ if(dots){
+   const step=dr*2.35;
+   for(let d=0;d<dots;d++){
+     const dy=octShift>0?(ty-fs*.78-dr*1.5-d*step):(ty+dr*2.1+d*step);
+     c.beginPath();c.arc(info.s?fs*.18:0,dy,dr,0,Math.PI*2);c.fill();
+   }
+ }
+}
 let keySignature=null;
 function draw(t){
  const active = live?liveMap():pressedKeys(t);
@@ -638,6 +661,7 @@ function draw(t){
  ctx.clearRect(0,0,W,H);
  if(!table){ctx.fillStyle=gradient(ctx,0,0,0,H,'#c7d7d4','#f8fbfa','#e8f1ef');ctx.fillRect(0,0,W,H)}
  box(ctx,8,topY-5,W-16,6,1,'#963d52');
+ const numbered=!$('keyNums')||$('keyNums').checked;
  for(let black of [false,true])for(let key of keys.slice(21)){
  if(key.black!==black||key.x<=left||key.x>=left+count)continue;
  let x=10+(key.x-left)*unit,h=kh*(black?.615:1),w=unit*(black?.612:1)-1.4,y=topY,hand=active.get(key.p),on=hand!=null,lit=live&&isDown(key.p)?'#ffbb5a':colors[hand];
@@ -649,9 +673,25 @@ function draw(t){
  let fill=on?gradient(ctx,0,0,0,h,'#ffffff',lit,lit):black?gradient(ctx,-w/2,0,w/2,0,'#14151e','#343640','#272933','#111219'):gradient(ctx,0,0,0,h,'#aaaab1','#f6f6f6','#fffef9');
  box(ctx,-w/2,0,w,h+dep,3,fill);
  if(black){box(ctx,-w*.41,h-5+dep,w*.82,3,1,on?'#ffffff88':'#52525e')}
- if(!black&&(table||key.p%12===0||on)&&unit>14){
- if(table){ctx.globalAlpha=1;box(ctx,-Math.min(17,unit*.42),h-24,Math.min(34,unit*.84),21,5,'#ffffffcd')}
- ctx.fillStyle=on?'#161c30':'#7e8190';ctx.font='600 '+clamp(unit*.34,9,14)+'px system-ui';ctx.textAlign='center';ctx.fillText('C D EF G A B'[key.p%12]+(Math.floor(key.p/12)-1),0,h-8+dep)
+ if(numbered){
+   if(!black&&unit>11){
+     if(table){
+       ctx.globalAlpha=1;
+       const pw=Math.min(34,unit*.84);
+       box(ctx,-pw/2,h-32+dep,pw,30,6,'#ffffffd8');
+     }
+     const fs=clamp(unit*(table?.38:.40),9.5,15.5);
+     const col=on?'#161c30':key.p===60?'#086e61':key.p%12===0?'#2e3c4c':table?'#354454':'#566270';
+     drawJianpuLabel(ctx,key.p,h-13+dep,fs,col,false);
+   }else if(black&&(table||on||unit>=24)&&unit>15){
+     if(table)ctx.globalAlpha=1;
+     const fs=clamp(unit*.25,8,11.5);
+     const col=on?'#ffffff':table?'#e4ebf4':'#9da6b8';
+     drawJianpuLabel(ctx,key.p,h-13+dep,fs,col,true);
+   }
+ }else if(!black&&(table||key.p%12===0||on)&&unit>14){
+   if(table){ctx.globalAlpha=1;box(ctx,-Math.min(17,unit*.42),h-24,Math.min(34,unit*.84),21,5,'#ffffffcd')}
+   ctx.fillStyle=on?'#161c30':'#7e8190';ctx.font='600 '+clamp(unit*.34,9,14)+'px system-ui';ctx.textAlign='center';ctx.fillText('C D EF G A B'[key.p%12]+(Math.floor(key.p/12)-1),0,h-8+dep)
  }
  if(on){ctx.shadowBlur=18;ctx.shadowColor=lit;box(ctx,-w*.45,2,w*.9,6,2,lit)}
  ctx.restore()
@@ -1546,7 +1586,13 @@ $('play').onclick=toggle;$('restart').onclick=()=>sync(0);
 $('seek').oninput=e=>sync(+e.target.value);
 $('speed').oninput=()=>{let t=position();speed=+$('speed').value;$('rate').textContent=speed.toFixed(2)+'×';sync(t)};
 $('rate').onclick=()=>{$('speed').value=1;$('speed').oninput()};
-for(let id of ['hands','full','digits'])$(id).onchange=()=>{layout();render()};
+try{
+ if($('keyNums')&&localStorage.getItem('studioKeyNums')==='off')$('keyNums').checked=false;
+}catch{}
+for(let id of ['hands','full','digits','keyNums'])if($(id))$(id).onchange=()=>{
+ if(id==='keyNums')try{localStorage.setItem('studioKeyNums',$('keyNums').checked?'on':'off')}catch{}
+ keySignature=null;layout();render();
+};
 document.onkeydown=e=>{
  if(live)return liveKey(e);
  if(['repeat','demoMode','playMode'].includes(e.target.id))return;

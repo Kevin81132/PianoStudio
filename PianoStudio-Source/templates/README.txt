@@ -1,4 +1,12 @@
-PIANO STUDIO 34 (v34)
+PIANO STUDIO 35 (v35)
+
+WHAT'S NEW IN v35
+- Simplified 1–7 piano key numbering (Jianpu): labels every white key
+  1–7 (Do–Ti) and black keys ♯1, ♯2, ♯4, ♯5, ♯6 with octave dots above
+  for higher octaves and below for lower octaves, with Middle C (1)
+  highlighted in teal across Demo, Play, and Camera modes.
+- Added a "1–7 keys" checkbox in the keyboard bar so you can switch
+  between simplified 1–7 numbers and C3/C4 letter names anytime.
 
 WHAT'S NEW IN v34
 - Off-main-thread Worker GPU hand tracking: runs MediaPipe HandLandmarker
