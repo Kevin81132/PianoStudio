@@ -267,4 +267,37 @@ pressed.clear();
  pressed.clear();
 }
 
-console.log('All v34 tracking, 3D palm-normal, hysteresis, chord, and Desk surface tests passed');
+// 7. Clipped MacBook wrist immunity: wrist (landmark 0) jumping wildly at bottom border
+//    must NEVER break tracking or prevent clean fingertip up-down taps!
+{
+ orientationMode='front';context.flipX=true;context.flipY=true;
+ const trW={id:401,f:Array.from({length:5},()=>({last:-Infinity}))};
+ let tW=100;
+ const makeClipped=(iy=0,wristJitter=0)=>{
+   const pts=Array.from({length:21},()=>({x:.5,y:.45}));
+   pts[0]={x:.5+wristJitter*.18,y:.02+wristJitter*.08}; // clipped at bottom edge after 180° flip!
+   const roots=[1,5,9,13,17],tips=[4,8,12,16,20];
+   for(let i=0;i<5;i++){
+     const fx=.35+i*.07;
+     pts[roots[i]]={x:fx,y:.35};pts[roots[i]+1]={x:fx,y:.42};
+     pts[roots[i]+2]={x:fx,y:.49};pts[tips[i]]={x:fx,y:.55+(i===1?iy:0)};
+   }
+   return pts;
+ };
+ for(let k=0;k<8;k++){
+   const h=context.describeHand(makeClipped(0,(k%2?1:-1)),'Right',trW);
+   const st=context.prepareStroke(trW,h,tW+=33);
+   if(st)trW.f.forEach((f,i)=>context.checkFinger(f,i,'air/401/'+i,60+i,tW,st,h.fingers[i].x,h.fingers[i].y));
+ }
+ assert.deepEqual(events,[],'Wildly jittering clipped wrist must NEVER cause false notes');
+ // Now lift index and tap down cleanly EVEN WHILE wrist landmark 0 jitters wildly!
+ for(const [iy,wj] of [[-.015,1],[-.025,-1],[-.014,1],[-.002,-1]]){
+   const h=context.describeHand(makeClipped(iy,wj),'Right',trW);
+   const st=context.prepareStroke(trW,h,tW+=33);
+   if(st)trW.f.forEach((f,i)=>context.checkFinger(f,i,'air/401/'+i,60+i,tW,st,h.fingers[i].x,h.fingers[i].y));
+ }
+ assert.deepEqual(events.splice(0),[61],'Clipped wrist must NEVER swallow a clean fingertip tap');
+ pressed.clear();
+}
+
+console.log('All v39 knuckle-anchored, clipped-wrist, 3D palm-normal, hysteresis, chord, and Desk surface tests passed');

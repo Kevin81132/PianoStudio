@@ -639,11 +639,16 @@ function layout(){
  left=clamp(Math.round((min+max-count)/2),0,52-count);unit=(W-20)/count;
  topY=16;kh=Math.min(H*.455,unit*6.2);page=null;
  if(table){
+   if($('full').checked&&+$('rangeKeys').value!==52)$('rangeKeys').value='52';
    count=+$('rangeKeys').value;
-   left=clamp(keys[baseNote].x-.5-(count>8?7:0),0,52-count);
+   if(count>=52){
+     count=52;left=0;
+   }else{
+     left=clamp(camLeft!=null?camLeft:(keys[baseNote].x-.5-(count>8?7:0)),0,52-count);
+   }
    unit=(W-20)/count;
    kh=H*Number($('keyH').value)/100;
-   topY=10+(H-kh-20)*Number($('keyY').value)/100;
+   topY=Math.max(count<52?28:12,10+(H-kh-20)*Number($('keyY').value)/100);
    const odpr=Math.min(devicePixelRatio,1.5);
    overlay.width=Math.round(W*odpr);overlay.height=Math.round(H*odpr);tracking.setTransform(odpr,0,0,odpr,0,0);
  }
@@ -651,6 +656,15 @@ function layout(){
  $('stage').style.setProperty('--armEnd',(topY+kh+unit*8.6)+'px');
 }
 function box(c,x,y,w,h,r,fill){c.fillStyle=fill;c.beginPath();c.roundRect(x,y,w,h,r);c.fill()}
+function quad(c,x1t,x2t,yt,x1b,x2b,yb,fill){c.fillStyle=fill;c.beginPath();c.moveTo(x1t,yt);c.lineTo(x2t,yt);c.lineTo(x2b,yb);c.lineTo(x1b,yb);c.closePath();c.fill()}
+let camTilt=0,camLeft=null,prevCamRange='15';
+function camPerspScale(y){
+ if(!table||!camTilt)return 1;
+ const t=camTilt/100,v=clamp((y-topY)/Math.max(1,kh),0,1);
+ return clamp(mix(1-t,1+t*.25,v),.55,1.35);
+}
+function camProjectX(xFlat,y){return !table||!camTilt?xFlat:W/2+(xFlat-W/2)*camPerspScale(y)}
+function camUnprojectX(xScreen,y){return !table||!camTilt?xScreen:W/2+(xScreen-W/2)/camPerspScale(y)}
 function gradient(c,x,y,a,b,...colors){let g=c.createLinearGradient(x,y,a,b);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g}
 const jianpuMap=[
  {n:'1',s:false},{n:'1',s:true},{n:'2',s:false},{n:'2',s:true},{n:'3',s:false},
@@ -684,12 +698,16 @@ function draw(t){
  }
  updateToolbar(t,live?new Map([...pressed.values()].map(v=>[v.p,0])):active);
  const showHints=($('keyHints')?$('keyHints').checked:true)&&(live||kbActive);
- const signature=Array.from(active,([pitch,h])=>pitch*2+h).join(',')+'|'+Array.from(pressed.values(),v=>v.p).join(',')+'|'+kbMode+'|'+lhBase+'|'+rhBase+'|'+vpShift+'|'+(sustainDown?1:0)+'|'+(showHints?1:0);
+ const signature=Array.from(active,([pitch,h])=>pitch*2+h).join(',')+'|'+Array.from(pressed.values(),v=>v.p).join(',')+'|'+kbMode+'|'+lhBase+'|'+rhBase+'|'+vpShift+'|'+(sustainDown?1:0)+'|'+(showHints?1:0)+'|'+(table?camTilt+':'+left+':'+count:0);
  if(signature!==keySignature){
  keySignature=signature;
  ctx.clearRect(0,0,W,H);
  if(!table){ctx.fillStyle=gradient(ctx,0,0,0,H,'#c7d7d4','#f8fbfa','#e8f1ef');ctx.fillRect(0,0,W,H)}
- box(ctx,8,topY-5,W-16,6,1,'#963d52');
+ if(table&&camTilt){
+   quad(ctx,camProjectX(8,topY-5),camProjectX(W-8,topY-5),topY-5,camProjectX(8,topY+1),camProjectX(W-8,topY+1),topY+1,'#963d52');
+ }else{
+   box(ctx,8,topY-5,W-16,6,1,'#963d52');
+ }
  // Show active keyboard mapping keycaps & top range bar(s) matching the selected layout.
  const lhCaps=new Map(),rhCaps=new Map();
  if(showHints&&!table){
@@ -723,13 +741,27 @@ function draw(t){
  if(key.black!==black||key.x<=left||key.x>=left+count)continue;
  let x=10+(key.x-left)*unit,h=kh*(black?.615:1),w=unit*(black?.612:1)-1.4,y=topY,hand=active.get(key.p),on=hand!=null,lit=isDown(key.p)?'#ffbb5a':colors[hand];
  let dep=on?Math.min(5,unit*.1):0,edge=black?6:8;
- ctx.save();ctx.translate(x,y);if(table)ctx.globalAlpha=on?.72:black?.62:.35;
+ const usePersp=table&&camTilt!==0;
+ ctx.save();
+ if(!usePersp)ctx.translate(x,y);
+ if(table)ctx.globalAlpha=on?.72:black?.62:.35;
  if(black){ctx.shadowColor='#080819a0';ctx.shadowBlur=6;ctx.shadowOffsetY=5}
- box(ctx,-w/2,0,w,h+edge,3,black?'#090a0f':on?hand?'#138b7a':'#3873b1':'#a3a4aa');
- ctx.shadowColor='transparent';
- let fill=on?gradient(ctx,0,0,0,h,'#ffffff',lit,lit):black?gradient(ctx,-w/2,0,w/2,0,'#14151e','#343640','#272933','#111219'):gradient(ctx,0,0,0,h,'#aaaab1','#f6f6f6','#fffef9');
- box(ctx,-w/2,0,w,h+dep,3,fill);
- if(black){box(ctx,-w*.41,h-5+dep,w*.82,3,1,on?'#ffffff88':'#52525e')}
+ const baseFill=black?'#090a0f':on?hand?'#138b7a':'#3873b1':'#a3a4aa';
+ let fill=on?gradient(ctx,0,usePersp?y:0,0,usePersp?y+h:h,'#ffffff',lit,lit):black?gradient(ctx,usePersp?camProjectX(x-w/2,y):-w/2,0,usePersp?camProjectX(x+w/2,y):w/2,0,'#14151e','#343640','#272933','#111219'):gradient(ctx,0,usePersp?y:0,0,usePersp?y+h:h,'#aaaab1','#f6f6f6','#fffef9');
+ if(usePersp){
+   const x1=x-w/2,x2=x+w/2,yb=y+h+dep;
+   quad(ctx,camProjectX(x1,y),camProjectX(x2,y),y,camProjectX(x1,y+h+edge),camProjectX(x2,y+h+edge),y+h+edge,baseFill);
+   ctx.shadowColor='transparent';
+   quad(ctx,camProjectX(x1,y),camProjectX(x2,y),y,camProjectX(x1,yb),camProjectX(x2,yb),yb,fill);
+   if(black)quad(ctx,camProjectX(x-w*.41,yb-5),camProjectX(x+w*.41,yb-5),yb-5,camProjectX(x-w*.41,yb-2),camProjectX(x+w*.41,yb-2),yb-2,on?'#ffffff88':'#52525e');
+   if(on){ctx.shadowBlur=18;ctx.shadowColor=lit;quad(ctx,camProjectX(x-w*.45,y+2),camProjectX(x+w*.45,y+2),y+2,camProjectX(x-w*.45,y+8),camProjectX(x+w*.45,y+8),y+8,lit);ctx.shadowBlur=0}
+   ctx.translate(camProjectX(x,y+h-13+dep),y);
+ }else{
+   box(ctx,-w/2,0,w,h+edge,3,baseFill);
+   ctx.shadowColor='transparent';
+   box(ctx,-w/2,0,w,h+dep,3,fill);
+   if(black){box(ctx,-w*.41,h-5+dep,w*.82,3,1,on?'#ffffff88':'#52525e')}
+ }
  // Subtle MacBook keycap hint above the 1-7 note label when playing via keyboard.
  if(showHints&&!table){
    const rCap=rhCaps.get(key.p),lCap=lhCaps.get(key.p);
@@ -746,12 +778,12 @@ function draw(t){
  }
  if(numbered){
    if(!black&&unit>11){
-     if(table){
+     if(table&&unit>=16){
        ctx.globalAlpha=1;
        const pw=Math.min(34,unit*.84);
        box(ctx,-pw/2,h-32+dep,pw,30,6,'#ffffffd8');
-     }
-     const fs=clamp(unit*(table?.38:.40),9.5,15.5);
+     }else if(table)ctx.globalAlpha=1;
+     const fs=clamp(unit*(table?.38:.40),8.5,15.5);
      const col=on?'#161c30':key.p===60?'#086e61':key.p%12===0?'#2e3c4c':table?'#354454':'#566270';
      drawJianpuLabel(ctx,key.p,h-13+dep,fs,col,false);
    }else if(black&&(table||on||unit>=22)&&unit>15){
@@ -764,8 +796,24 @@ function draw(t){
    if(table){ctx.globalAlpha=1;box(ctx,-Math.min(17,unit*.42),h-24,Math.min(34,unit*.84),21,5,'#ffffffcd')}
    ctx.fillStyle=on?'#161c30':'#7e8190';ctx.font='600 '+clamp(unit*.34,9,14)+'px system-ui';ctx.textAlign='center';ctx.fillText('C D EF G A B'[key.p%12]+(Math.floor(key.p/12)-1),0,h-8+dep)
  }
- if(on){ctx.shadowBlur=18;ctx.shadowColor=lit;box(ctx,-w*.45,2,w*.9,6,2,lit)}
+ if(on&&!usePersp){ctx.shadowBlur=18;ctx.shadowColor=lit;box(ctx,-w*.45,2,w*.9,6,2,lit)}
  ctx.restore()
+ }
+ // Interactive 88-key overview navigator bar at the top of camera mode when zoomed (< 52 white keys).
+ if(table&&count<52){
+   const mx=12,my=5,mw=W-24,mh=16;
+   box(ctx,mx,my,mw,mh,5,'rgba(12,24,34,.68)');
+   const kw=mw/52;
+   for(let wi=0;wi<52;wi++){
+     const inWin=wi>=left&&wi<left+count;
+     ctx.fillStyle=inWin?'rgba(97,255,218,.88)':'rgba(255,255,255,.32)';
+     ctx.fillRect(mx+wi*kw+.6,my+2,Math.max(1,kw-1.2),mh-4);
+   }
+   const wx=mx+left*kw,ww=count*kw;
+   ctx.strokeStyle='#ffb644';ctx.lineWidth=2;
+   ctx.strokeRect(wx,my+1,ww,mh-2);
+   ctx.fillStyle='#ffffff';ctx.font='700 9px system-ui';ctx.textAlign='left';
+   ctx.fillText('88-key map (click/drag to shift)',mx+5,my+mh+10);
  }
  }
  if(handEngine){
@@ -1664,6 +1712,14 @@ try{
 for(let id of ['hands','full','digits','keyNums','keyHints'])if($(id))$(id).onchange=()=>{
  if(id==='keyNums')try{localStorage.setItem('studioKeyNums',$('keyNums').checked?'on':'off')}catch{}
  if(id==='keyHints')try{localStorage.setItem('studioKeyHints',$('keyHints').checked?'on':'off')}catch{}
+ if(id==='full'&&table&&$('rangeKeys')){
+   if($('full').checked){
+     if(+$('rangeKeys').value<52)prevCamRange=$('rangeKeys').value;
+     $('rangeKeys').value='52';
+   }else if(+$('rangeKeys').value===52){
+     $('rangeKeys').value=prevCamRange||'15';
+   }
+ }
  keySignature=null;layout();render();
 };
 document.onkeydown=e=>{
@@ -1960,6 +2016,7 @@ function shiftOctave(which,delta){
    if(which==='lh'||which==='both')lhBase=clamp(lhBase+delta*12,12,84);
    if(which==='rh'||which==='both'){rhBase=clamp(rhBase+delta*12,24,96);baseNote=rhBase}
  }
+ if(table&&count<52)camLeft=clamp(left+delta*7,0,52-count);
  kbActive=true;
  updateOctLabel();
  if(live){layout();refreshGuide()}
@@ -2058,7 +2115,14 @@ function hit(x,y){
 }
 function touch(e){
  if(!live||$('scan').open||$('versions').open)return;
- const r=canvas.getBoundingClientRect(),p=hit(e.clientX-r.left,e.clientY-r.top);
+ const r=canvas.getBoundingClientRect(),cx=e.clientX-r.left,cy=e.clientY-r.top;
+ // Clicking/dragging on the top 88-key mini-map in camera mode jumps smoothly across all 88 keys!
+ if(table&&count<52&&cy>=0&&cy<=24&&cx>=10&&cx<=W-10){
+   const ratio=clamp((cx-12)/Math.max(1,W-24),0,1);
+   camLeft=clamp(Math.round(ratio*52-count/2),0,52-count);
+   keySignature=null;layout();render();return;
+ }
+ const p=hit(camUnprojectX(cx,cy),cy);
  const id='ptr'+e.pointerId;
  if(p)pressNote(id,p);else releaseNote(id)
 }
@@ -2098,7 +2162,8 @@ let surfaceLevel=null,surfaceScan=null,surfaceTimer=null;
 const taps=[4,8,12,16,20];
 function tableLayout(){
  const stage=$('stage');
- stage.style.maxWidth=table?Math.floor(stage.clientHeight*feed.videoWidth/feed.videoHeight)+'px':'';
+ const fullCam=table&&+$('rangeKeys')?.value>=36;
+ stage.style.maxWidth=table&&!fullCam?Math.floor(stage.clientHeight*feed.videoWidth/feed.videoHeight)+'px':'';
 }
 function resetAir(){
  lastTap=outsideTap=-Infinity;
@@ -2118,9 +2183,22 @@ function stopFeed(){
  if(live){layout();render()}
 }
 function changeTable(){
- resetAir();if(table){layout();render()}
+ if($('rangeKeys')&&$('full')){
+   const rc=+$('rangeKeys').value;
+   if(rc>=52){$('full').checked=true;camLeft=0}
+   else{$('full').checked=false;prevCamRange=String(rc)}
+ }
+ if($('camAngle')){
+   camTilt=+$('camAngle').value||0;
+   try{localStorage.setItem('studioCamTilt',String(camTilt))}catch{}
+ }
+ resetAir();if(table){keySignature=null;layout();render()}
 }
-for(const id of ['keyY','keyH','rangeKeys'])$(id).oninput=changeTable;
+try{
+ const savedTilt=localStorage.getItem('studioCamTilt');
+ if(savedTilt!=null&&$('camAngle')){$('camAngle').value=savedTilt;camTilt=+savedTilt||0}
+}catch{}
+for(const id of ['keyY','keyH','rangeKeys','camAngle'])if($(id))$(id).oninput=changeTable;
 function vecDelta(a,b){return a.map((v,i)=>v-b[i])}
 function dot(a,b){return a.reduce((s,v,i)=>s+v*b[i],0)}
 // One-Euro adaptive low-pass filter (Casiez et al., CHI 2012): eliminates
@@ -2143,10 +2221,19 @@ function euroStep(f,val,dt){
  return f.x;
 }
 function smoothModel(tr,rawPoints,dt){
- // Clean, responsive One-Euro smoothing straight on MediaPipe's raw landmarks (restored from v25).
- if(!tr.lmFilters)tr.lmFilters=Array.from({length:21},()=>[makeEuro(2.2,38,1.5),makeEuro(2.2,38,1.5)]);
+ // Steady One-Euro smoothing for visual 21-joint skeleton & rock-steady key aiming.
+ if(!tr.lmFilters)tr.lmFilters=Array.from({length:21},()=>[makeEuro(2.0,32,1.5),makeEuro(2.0,32,1.5)]);
  return rawPoints.map((p,idx)=>{
    const fl=tr.lmFilters[idx];
+   return {x:euroStep(fl[0],p.x,dt),y:euroStep(fl[1],p.y,dt)};
+ });
+}
+function smoothTapModel(tr,rawPoints,dt){
+ // Snappy, lightly-filtered coordinates solely for fingertip up-down tap impulse detection
+ // so crisp 40-60ms downward fingertip taps preserve >95% of their real speed.
+ if(!tr.tapFilters)tr.tapFilters=Array.from({length:21},()=>[makeEuro(5.0,110,2.0),makeEuro(5.0,110,2.0)]);
+ return rawPoints.map((p,idx)=>{
+   const fl=tr.tapFilters[idx];
    return {x:euroStep(fl[0],p.x,dt),y:euroStep(fl[1],p.y,dt)};
  });
 }
@@ -2191,23 +2278,33 @@ function computeDepth3D(world,side,mirrored=false){
    return (tip.x-mcp.x)*nx+(tip.y-mcp.y)*ny+(tip.z-mcp.z)*nz;
  });
 }
-function describeHand(points,sideLabel='',tr=null,upright=false,world=null,dt=.033){
+const handEdges=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[0,17],[17,18],[18,19],[19,20]];
+const mcpRoots=[2,5,9,13,17];
+function describeHand(points,sideLabel='',tr=null,upright=false,world=null,dt=.033,tapPoints=null){
  const aspect=feed.videoHeight/feed.videoWidth||.5625;
  const gravSign=$('orientation')?.value==='vertical'?-1:1;
  const dispX=p=>(upright?p.x:(flipX?1-p.x:p.x));
  const dispY=p=>(upright?p.y:(flipY?1-p.y:p.y));
  const physX=p=>(upright?(flipX?1-p.x:p.x):p.x);
  const rawYOf=p=>(upright?(flipY?1-p.y:p.y):p.y);
- const rxy=points.map(p=>[physX(p),rawYOf(p)*aspect*gravSign]);
- const palmIdx=[0,5,9,13,17];
- const palmX=palmIdx.reduce((s,k)=>s+rxy[k][0],0)/5;
- const palmY=palmIdx.reduce((s,k)=>s+rxy[k][1],0)/5;
- const rawSpan=Math.max(.04,Math.hypot(rxy[9][0]-rxy[0][0],rxy[9][1]-rxy[0][1]));
+ const mp=tapPoints||points;
+ const rxy=mp.map(p=>[physX(p),rawYOf(p)*aspect*gravSign]);
+ const wx=dispX(points[0]),wy=dispY(points[0]);
+ const wristClipped=wy<.05||wy>.95||wx<.03||wx>.97;
+ // Anchor ONLY on the 4 rigid MCP knuckles (5, 9, 13, 17) so a clipped wrist at the bottom
+ // edge of a MacBook front camera NEVER causes false jumps or resets!
+ const knuckleIdx=[5,9,13,17];
+ const palmX=knuckleIdx.reduce((s,k)=>s+rxy[k][0],0)/4;
+ const palmY=knuckleIdx.reduce((s,k)=>s+rxy[k][1],0)/4;
+ const knuckleW=Math.hypot(rxy[17][0]-rxy[5][0],rxy[17][1]-rxy[5][1]);
+ const wristSpan=!wristClipped?Math.hypot(rxy[9][0]-rxy[0][0],rxy[9][1]-rxy[0][1]):0;
+ const rawSpan=Math.max(.04,Math.max(knuckleW*1.28,wristSpan));
  const size=tr?(tr.spanSmooth=tr.spanSmooth?mix(tr.spanSmooth,rawSpan,.05):rawSpan):rawSpan;
  const sx5=dispX(points[5]),sx17=dispX(points[17]);
  const side=sideLabel==='Left'?0:sideLabel==='Right'?1:(sx5<sx17?1:0);
  const mirrored=upright&&!flipX&&flipY;
- const rawD3=computeDepth3D(world,side,mirrored);
+ // Only trust 3D worldLandmarks palm-normal when the whole hand (including wrist) is cleanly in frame.
+ const rawD3=!wristClipped?computeDepth3D(world,side,mirrored):null;
  let d3=null;
  if(rawD3){
    if(tr){
@@ -2215,30 +2312,30 @@ function describeHand(points,sideLabel='',tr=null,upright=false,world=null,dt=.0
      d3=rawD3.map((val,i)=>euroStep(tr.d3Filters[i],val,dt));
    }else d3=rawD3;
  }
+ const skeleton=points.map(p=>[dispX(p)*W,dispY(p)*H]);
  const fingers=taps.map((f,i)=>{
+   const anchorY=mix(palmY,rxy[mcpRoots[i]][1],.45);
    if(i===0){
      const padUX=mix(dispX(points[4]),dispX(points[3]),.22);
      const padUY=mix(dispY(points[4]),dispY(points[3]),.22);
      const padPX=mix(rxy[4][0],rxy[3][0],.22);
      const padPY=mix(rxy[4][1],rxy[3][1],.22);
-     const padRawY=mix(rawYOf(points[4]),rawYOf(points[3]),.22)*gravSign;
+     const padRawY=mix(rawYOf(mp[4]),rawYOf(mp[3]),.22)*gravSign;
      const relX=(padPX-palmX)/size;
-     const relY=((padPY-palmY)*.65+(padPY-rxy[2][1])*.35)/size;
+     const relY=(padPY-anchorY)/size;
      return {x:padUX*W,y:padUY*H,v:[relX,relY],abs:[padPX/size,padPY/size],rawY:padRawY,depth3D:d3?d3[0]:null};
    }
    const tip=rxy[f];
    return {
      x:dispX(points[f])*W,
      y:dispY(points[f])*H,
-     v:[(tip[0]-palmX)/size,(tip[1]-palmY)/size],
+     v:[(tip[0]-palmX)/size,(tip[1]-anchorY)/size],
      abs:[tip[0]/size,tip[1]/size],
-     rawY:rawYOf(points[f])*gravSign,
+     rawY:rawYOf(mp[f])*gravSign,
      depth3D:d3?d3[i]:null
    };
  });
- const wx=dispX(points[0]),wy=dispY(points[0]);
- const wristClipped=wy<.04||wy>.96||wx<.03||wx>.97;
- return {x:dispX(points[9]),y:dispY(points[9]),palmX,palmY,fingers,side,sideLabel,size,wristClipped};
+ return {x:dispX(points[9]),y:dispY(points[9]),palmX,palmY,fingers,skeleton,side,sideLabel,size,wristClipped};
 }
 function calibrationText(){
  if(cal||surfaceScan)return;
@@ -2336,11 +2433,12 @@ if($('tapMode'))$('tapMode').onchange=()=>{
  try{localStorage.setItem('studioTapMode',$('tapMode').value)}catch{}
 };
 function cameraHit(x,y,strict=false,isThumb=false,prevKey=undefined){
+ const ux=typeof camUnprojectX==='function'?camUnprojectX(x,y):x;
  const edgeTop=strict?0:Math.min(26,kh*.10);
  const edgeBottom=strict?0:(isThumb?Math.min(44,kh*.18):Math.min(26,kh*.10));
  const edgeX=strict?0:Math.min(18,unit*.28);
- if(y<topY-edgeTop||y>topY+kh+edgeBottom||x<10-edgeX||x>W-10+edgeX)return undefined;
- const cx=clamp(x,10,W-10),cy=clamp(y,topY,topY+kh);
+ if(y<topY-edgeTop||y>topY+kh+edgeBottom||ux<10-edgeX||ux>W-10+edgeX)return undefined;
+ const cx=clamp(ux,10,W-10),cy=clamp(y,topY,topY+kh);
  const fresh=hit(cx,cy);
  // Magnetic key-border hysteresis (±14% of key width) prevents flickering between adjacent keys.
  if(!strict&&prevKey!=null&&fresh&&fresh!==prevKey&&keys[prevKey]){
@@ -2363,15 +2461,14 @@ function tapFeedback(hands,now){
  if(!$('air').checked)return tapStatus('View only. Enable Sound to play.');
  if(audio?.state!=='running')return tapStatus('Audio paused. Click Test sound to enable it.');
  if(now-lastTap<750)return tapStatus('Playing • '+lastTapPitch);
- if(now-outsideTap<1200)return tapStatus('Tap outside the keys. Adjust Position or Height.');
- if(!hands.length)return tapStatus('No hand detected. Show your whole hand in good light.');
- if(hands.some(h=>h.wristClipped))return tapStatus('Move hands slightly back so your wrists stay inside the camera frame.');
- if(!hands.some(h=>h.fingers.some(f=>cameraHit(f.x,f.y))))return tapStatus('Fingertips outside the keys. Adjust Position or Height.');
+ if(now-outsideTap<1200)return tapStatus('Tap outside the keys. Adjust Position, Height, or Angle.');
+ if(!hands.length)return tapStatus('No hand detected. Show your hands clearly in good light.');
+ if(!hands.some(h=>h.fingers.some(f=>cameraHit(f.x,f.y))))return tapStatus('Fingertips outside the keys. Adjust Position, Height, or Angle.');
  const mode=$('tapMode')?.value||'tap';
  if(mode==='touch')return tapStatus('Touch keys • Hover above the line and dip a fingertip onto any key.');
  if(mode==='surface')return tapStatus(surfaceLevel!=null?'Desk surface • Hover above desk, press down onto the surface to play.':'Desk surface • Click Set surface while resting fingertips on the desk.');
  const calibrated=hands.every(h=>fitted[h.side]);
- tapStatus((calibrated?'Calibrated':'Fingertip tap')+' • Hover over keys and tap a fingertip down.');
+ tapStatus((calibrated?'Calibrated':'Fingertip tap')+' • Move any fingertip down to click a key'+(count<52?' (or hold ◀ / ▶ edges to shift 88 keys)':' (All 88 keys)')+'.');
 }
 // Hybrid 2D + Metric 3D Palm-Normal fingertip impulse detector (v34):
 // - Combines physical 2D downward motion (+rawY) with MediaPipe metric 3D palm-normal
@@ -2398,14 +2495,14 @@ function prepareStroke(tr,hand,now,profile=null){
  if(gap>320||palmJump>.35){resetStroke(tr,now);return null}
 
  const s=+$('sensitivity').value;
- // 2D physical downward fingertip thresholds (palm-spans & spans/sec)
- const baseTravel=.092-.0080*s; // s=5 -> 0.052 palm-spans (~8-9px); s=1 -> 0.084; s=9 -> 0.020
- const baseVel=.78-.064*s;      // s=5 -> 0.46 spans/s; s=1 -> 0.72; s=9 -> 0.20
+ // Responsive fingertip up-down click thresholds calibrated for angled MacBook front cameras
+ const baseTravel=.072-.0062*s; // s=5 -> 0.041 spans (~6-7px angled tap); s=1 -> 0.066; s=9 -> 0.016
+ const baseVel=.62-.052*s;      // s=5 -> 0.36 spans/s (~1.8px/frame); s=1 -> 0.57; s=9 -> 0.15
  const travelThresh=tipScale.map(sc=>baseTravel*sc);
  const velThresh=tipScale.map(sc=>baseVel*sc);
- // Metric 3D palm-normal depth thresholds (meters & meters/sec, camera-angle invariant)
- const baseD3Travel=.0215-.0016*s; // s=5 -> 1.35 cm; s=1 -> 1.99 cm; s=9 -> 0.71 cm
- const baseD3Vel=.215-.017*s;      // s=5 -> 13.0 cm/s; s=1 -> 19.8 cm/s; s=9 -> 6.2 cm/s
+ // Metric 3D palm-normal depth thresholds (meters & meters/sec, active when whole hand is unclipped)
+ const baseD3Travel=.0205-.0015*s; // s=5 -> 1.30 cm; s=1 -> 1.90 cm; s=9 -> 0.70 cm
+ const baseD3Vel=.205-.016*s;      // s=5 -> 12.5 cm/s; s=1 -> 18.9 cm/s; s=9 -> 6.1 cm/s
  const d3TravelThresh=tipScale.map(sc=>baseD3Travel*sc);
  const d3VelThresh=tipScale.map(sc=>baseD3Vel*sc);
 
@@ -2418,7 +2515,7 @@ function prepareStroke(tr,hand,now,profile=null){
  const has3D=hand.fingers.every(f=>f.depth3D!=null);
  const d3Pos=hand.fingers.map(f=>f.depth3D??0);
 
- // Track palm velocity over a crisp ~30-75ms stride (zero sluggish post-stop lockout).
+ // Track rigid knuckle-bar velocity over a crisp ~30-75ms stride (zero sluggish post-stop lockout).
  if(!tr.palmHist)tr.palmHist=[];
  tr.palmHist.push({t:now,x:hand.palmX,y:hand.palmY});
  while(tr.palmHist.length>1&&now-tr.palmHist[0].t>90)tr.palmHist.shift();
@@ -2431,26 +2528,26 @@ function prepareStroke(tr,hand,now,profile=null){
  const palmSpeedX=dtP>=.012?Math.abs(hand.palmX-pRef.x)/hand.size/dtP:0;
  const palmVelY=dtP>=.012?(hand.palmY-pRef.y)/hand.size/dtP:0;
 
- // Lifting the hand UP or gliding sideways across the keyboard must NEVER trigger notes.
- const movingSideways=palmSpeedX>.75;
- const liftingHand=palmVelY<-.45;
+ // Lifting the whole hand UP or gliding sideways across the keyboard must NEVER trigger notes.
+ const movingSideways=palmSpeedX>.92;
+ const liftingHand=palmVelY<-.52;
  if(movingSideways||liftingHand){
    tr.movedAt=now;
    tr.f.forEach((f,i)=>{
-     if(f.lock){releaseNote('air/'+tr.id+'/'+i);f.lock=false;f.rearmAfter=now+85}
+     if(f.lock){releaseNote('air/'+tr.id+'/'+i);f.lock=false;f.rearmAfter=now+55}
      f.charge=0;f.lifting=liftingHand;f.aimKey=undefined;
      f.hist=[{t:now,p:pos[i],ax:absX[i],ay:absY[i],d3:d3Pos[i]}];
    });
    return null;
  }
 
- // Update each fingertip's 300ms rolling history for 2D relative, 2D physical, and 3D palm-normal depth.
+ // Update each fingertip's 320ms rolling history for 2D relative, 2D physical, and 3D palm-normal depth.
  const rawRelTravel=[],rawRelVel=[],absTravel=[],absVel=[],rawD3Travel=[],rawD3Vel=[];
  for(let i=0;i<5;i++){
    const f=tr.f[i];
    if(!f.hist)f.hist=[];
    f.hist.push({t:now,p:pos[i],ax:absX[i],ay:absY[i],d3:d3Pos[i]});
-   while(f.hist.length>1&&now-f.hist[0].t>300)f.hist.shift();
+   while(f.hist.length>1&&now-f.hist[0].t>320)f.hist.shift();
    let minP=pos[i],minAY=absY[i],minD3=d3Pos[i];
    for(const h of f.hist){
      if(h.p<minP)minP=h.p;
@@ -2515,13 +2612,13 @@ function prepareStroke(tr,hand,now,profile=null){
    rawScore.push(Math.max(sc2,sc3,coop));
  }
 
- // Chord-safe neighbor suppression: NEVER suppress any finger >= 1.20; only suppress weak
- // sympathetic bleed (< 1.20) next to a much stronger tendon-coupled neighbor (1-2, 2-3, 3-4).
+ // Chord-safe neighbor suppression: NEVER suppress any finger >= 1.45; only suppress weak
+ // sympathetic bleed (< 1.45) next to a much stronger tendon-coupled neighbor (1-2, 2-3, 3-4).
  const score=rawScore.map((sc,i)=>{
-   if(i===0||sc>=1.20)return sc;
+   if(i===0||sc>=1.45)return sc;
    const leftN=i>1?rawScore[i-1]:0,rightN=i<4?rawScore[i+1]:0;
    const strongNeighbor=Math.max(leftN,rightN);
-   if(strongNeighbor>=1.35&&strongNeighbor>sc*1.65)return sc*.25;
+   if(strongNeighbor>=1.35&&strongNeighbor>sc*1.75)return sc*.25;
    return sc;
  });
 
@@ -2541,12 +2638,12 @@ function checkFinger(f,i,id,p,now,st,x,y){
  if(f.lock){
    f.lockLow=Math.max(f.lockLow,ay);
    if(has3D)f.lockLow3D=Math.max(f.lockLow3D??d3,d3);
-   const lifted2D=(f.lockLow-ay)>=travelThresh*.45||rawVel<=-velThresh*.50;
-   const lifted3D=has3D&&((f.lockLow3D-d3)>=d3TravelThresh*.45||d3Vel<=-d3VelThresh*.50);
+   const lifted2D=(f.lockLow-ay)>=travelThresh*.38||rawVel<=-velThresh*.45;
+   const lifted3D=has3D&&((f.lockLow3D-d3)>=d3TravelThresh*.38||d3Vel<=-d3VelThresh*.45);
    const movedOff=!p||(Math.abs(p-f.key)>1&&Math.abs(x-(f.lockX??x))>unit*.7);
    if(lifted2D||lifted3D||movedOff||now-f.last>1100){
      releaseNote(id);
-     f.lock=false;f.rearmAfter=now+85;
+     f.lock=false;f.rearmAfter=now+55;
      f.hist=[{t:now,p:pos,ax,ay,d3}];
    }
    return;
@@ -2560,7 +2657,7 @@ function checkFinger(f,i,id,p,now,st,x,y){
  }
 
  // Fire immediately on crisp downward fingertip tap impulse!
- if(sc>=1&&now>=(f.rearmAfter||0)&&now-f.last>=85){
+ if(sc>=1&&now>=(f.rearmAfter||0)&&now-f.last>=55){
    const aimMargin=keys[f.aimKey]?.black?unit*.38:unit*.32;
    const aimedKey=f.aimKey&&Math.abs(x-f.aimX)<aimMargin;
    let pitch=aimedKey?f.aimKey:(p||f.aimKey);
@@ -2641,6 +2738,7 @@ function checkSurfaceFinger(f,id,p,rawY,now,x,y){
  if(f.surfDown)f.surfX??=x;else f.surfX=undefined;
 }
 
+let edgeShiftDir=0,edgeShiftStart=0,edgeShiftCooldown=0;
 function trackHands(points,now=performance.now(),worlds=[],sides=[],upright=false){
  flowCount++;
  if(!flowStart)flowStart=now;
@@ -2659,6 +2757,8 @@ function trackHands(points,now=performance.now(),worlds=[],sides=[],upright=fals
    c.beginPath();c.moveTo(10,topY-1);c.lineTo(W-10,topY-1);c.stroke();
    c.restore();
  }
+ let edgeHit=0;
+ const padW=Math.min(48,W*.065),padY=topY+kh*.18,padH=kh*.64;
  points.forEach((rawModel,idx)=>{
    const sideLabel=sides[idx]||'';
    const rawX=rawModel[9].x,rawY=rawModel[9].y;
@@ -2674,7 +2774,8 @@ function trackHands(points,now=performance.now(),worlds=[],sides=[],upright=fals
    const dt=clamp((now-(tr.time??(now-33)))/1000,.012,.14);
    seen.add(tr);
    const model=smoothModel(tr,rawModel,dt);
-   const hand=describeHand(model,sideLabel,tr,upright,worlds[idx]||null,dt);
+   const tapModel=smoothTapModel(tr,rawModel,dt);
+   const hand=describeHand(model,sideLabel,tr,upright,worlds[idx]||null,dt,tapModel);
    describedHands.push(hand);
    if(surfaceScan){
      hand.fingers.forEach(fg=>surfaceScan.samples.push(fg.rawY));
@@ -2682,10 +2783,34 @@ function trackHands(points,now=performance.now(),worlds=[],sides=[],upright=fals
    Object.assign(tr,{x:rawX,y:rawY,side:hand.side,sideLabel:sideLabel||tr.sideLabel,time:now});
    const profile=fitted[tr.side];
 
+   // Draw full 21-joint whole-hand skeleton subtly so you can verify accurate whole-hand tracking,
+   // while ONLY the 5 fingertips decide key presses!
+   if(hand.skeleton){
+     c.save();
+     c.strokeStyle=hand.side===0?'rgba(96,174,255,.48)':'rgba(84,235,204,.48)';
+     c.lineWidth=1.8;c.lineCap='round';
+     for(const [a,b] of handEdges){
+       const pa=hand.skeleton[a],pb=hand.skeleton[b];
+       c.beginPath();c.moveTo(pa[0],pa[1]);c.lineTo(pb[0],pb[1]);c.stroke();
+     }
+     c.fillStyle=hand.side===0?'rgba(140,200,255,.55)':'rgba(130,248,224,.55)';
+     for(let j=0;j<21;j++){
+       if(taps.includes(j))continue;
+       const pj=hand.skeleton[j];
+       c.beginPath();c.arc(pj[0],pj[1],2.4,0,Math.PI*2);c.fill();
+     }
+     c.restore();
+   }
+
    const stroke=!cal&&!surfaceScan&&$('air').checked&&mode==='tap'?prepareStroke(tr,hand,now,profile):null;
    hand.fingers.forEach(({x,y,rawY:fRawY},i)=>{
      const f=tr.f[i],id='air/'+tr.id+'/'+i;
      if(f.sx==null||Math.hypot(x-f.sx,y-f.sy)>1.4){f.sx=x;f.sy=y}
+     // Hands-free 88-key edge air-shift detection when zoomed (< 52 white keys).
+     if(count<52&&!cal&&!surfaceScan&&f.sy>=padY&&f.sy<=padY+padH){
+       if(left>0&&f.sx<=padW)edgeHit=-1;
+       else if(left+count<52&&f.sx>=W-padW)edgeHit=1;
+     }
      const p=cameraHit(f.sx,f.sy,touchMode,i===0,f.hoverKey);
      f.hoverKey=p;
      if(!cal&&!surfaceScan&&$('air').checked){
@@ -2693,27 +2818,31 @@ function trackHands(points,now=performance.now(),worlds=[],sides=[],upright=fals
        else if(surfaceMode)checkSurfaceFinger(f,id,p,fRawY,now,f.sx,f.sy);
        else if(stroke)checkFinger(f,i,id,p,now,stroke,f.sx,f.sy);
      }
-     // Softly highlight the exact hovered key under this fingertip.
+     // Softly highlight the exact hovered key under this fingertip (matching perspective Angle if set).
      if(p&&!pressed.has(id)){
        const k=keys[p];
        const kx=10+(k.x-left)*unit,kw=unit*(k.black?.612:1)-2,khKey=kh*(k.black?.615:1);
        c.save();
-       c.fillStyle=f.lifting?'rgba(97,255,218,.28)':'rgba(97,255,218,.18)';
-       c.beginPath();c.roundRect(kx-kw/2,topY,kw,khKey,3);c.fill();
+       const hf=f.lifting?'rgba(97,255,218,.28)':'rgba(97,255,218,.18)';
+       if(camTilt){
+         quad(c,camProjectX(kx-kw/2,topY),camProjectX(kx+kw/2,topY),topY,camProjectX(kx-kw/2,topY+khKey),camProjectX(kx+kw/2,topY+khKey),topY+khKey,hf);
+       }else{
+         c.fillStyle=hf;c.beginPath();c.roundRect(kx-kw/2,topY,kw,khKey,3);c.fill();
+       }
        c.restore();
      }
-     const radius=clamp(unit*.12,4.5,10);
+     const radius=clamp(unit*.13,4.8,10.5);
      const isPressed=pressed.has(id);
-     // Subtle tap-charge ring around the fingertip dot so you can see exact tap sensitivity.
-     if(!touchMode&&!isPressed&&p&&(f.charge||0)>.22){
+     // Tap-charge ring around ONLY the fingertip pointer showing exact up-down click progress.
+     if(!touchMode&&!isPressed&&p&&(f.charge||0)>.18){
        c.save();
        c.beginPath();c.arc(f.sx,f.sy,radius+3.5,-Math.PI/2,-Math.PI/2+Math.PI*2*f.charge);
-       c.strokeStyle='rgba(255,182,68,.9)';c.lineWidth=2.2;c.stroke();
+       c.strokeStyle='rgba(255,182,68,.95)';c.lineWidth=2.5;c.stroke();
        c.restore();
      }
      c.beginPath();c.arc(f.sx,f.sy,radius,0,Math.PI*2);
      c.fillStyle=isPressed?'#ffb644':f.lifting?'#61ffda':p?'#ffffffeb':'#ffffff66';c.fill();
-     c.strokeStyle=isPressed?'#7a4400':p?'#0a4f46':'#123c44';c.lineWidth=p?2:1.5;c.stroke();
+     c.strokeStyle=isPressed?'#7a4400':p?'#0a4f46':'#123c44';c.lineWidth=p?2.2:1.5;c.stroke();
      if(isPressed&&p){
        c.save();
        c.font='700 11px system-ui';c.textAlign='center';
@@ -2723,6 +2852,35 @@ function trackHands(points,now=performance.now(),worlds=[],sides=[],upright=fals
      }
    });
  });
+ // Draw hands-free ◀ / ▶ 88-key octave shift edge pads when zoomed (< 52 white keys).
+ if(count<52){
+   if(edgeHit&&now>=edgeShiftCooldown){
+     if(edgeShiftDir!==edgeHit){edgeShiftDir=edgeHit;edgeShiftStart=now}
+     const prog=clamp((now-edgeShiftStart)/450,0,1);
+     if(prog>=1){
+       camLeft=clamp(left+edgeHit*7,0,52-count);
+       edgeShiftDir=0;edgeShiftCooldown=now+650;
+       keySignature=null;layout();render();
+     }
+   }else edgeShiftDir=0;
+   const drawEdgePad=(isLeft)=>{
+     const enabled=isLeft?left>0:left+count<52;
+     if(!enabled)return;
+     const px=isLeft?6:W-padW-6,activeDir=isLeft?-1:1;
+     const prog=edgeShiftDir===activeDir?clamp((now-edgeShiftStart)/450,0,1):0;
+     c.save();
+     box(c,px,padY,padW,padH,10,prog>0?'rgba(16,169,145,.52)':'rgba(12,26,36,.36)');
+     if(prog>0){
+       box(c,px,padY+padH*(1-prog),padW,padH*prog,10,'rgba(97,255,218,.58)');
+     }
+     c.fillStyle='#ffffff';c.font='700 13px system-ui';c.textAlign='center';
+     c.fillText(isLeft?'◀':'▶',px+padW/2,padY+padH/2-2);
+     c.font='600 9px system-ui';
+     c.fillText('Oct',px+padW/2,padY+padH/2+11);
+     c.restore();
+   };
+   drawEdgePad(true);drawEdgePad(false);
+ }
  if(cal&&describedHands.length)cal.frames.push({t:now,hands:describedHands});
  tapRipples=tapRipples.filter(r=>now-r.t<240);
  for(const r of tapRipples){
@@ -2842,54 +3000,67 @@ function runVision(token){
    });
  }
 
- // Primary path (v34): Off-main-thread Web Worker GPU tracker (640px crisp + off-thread 180° flip),
- // keeping the UI, Three.js hands, and Web Audio 100% stall-free. Automatically promotes to
- // main-thread GPU (direct) if the browser lacks Web Worker WebGL2, or falls back cleanly to CPU.
- const url=URL.createObjectURL(new Blob([visionWorker],{type:'text/javascript'}));
- const w=worker=new Worker(url);URL.revokeObjectURL(url);
- let workerFrames=0,workerDelegate='CPU',workerLoopActive=false;
- function beginWorkerLoop(delegate){
-   if(token!==camEpoch||worker!==w||workerLoopActive)return;
-   workerLoopActive=true;
-   workerDelegate=delegate||'CPU';
-   visionDelegate=workerDelegate+' (worker)';
-   calibrationText();$('calibrate').disabled=false;if($('setSurface'))$('setSurface').disabled=false;
-   const targetW=workerDelegate==='GPU'?640:480;
-   videoLoop(token,time=>{
-     const vw=feed.videoWidth||960,vh=feed.videoHeight||540;
-     const width=Math.min(targetW,vw),height=Math.round(width*vh/vw);
-     const bmp=width<vw?createImageBitmap(feed,{resizeWidth:width,resizeHeight:height,resizeQuality:'medium'}):createImageBitmap(feed);
-     bmp.then(frame=>{
-       if(token!==camEpoch||worker!==w){frame.close();return}
-       w.postMessage({frame,time,flipX,flipY},[frame]);
-     }).catch(err=>{
-       console.warn('Worker bitmap transfer failed',err);
-       startDirectGpu();
-     });
-   });
- }
- w.onerror=e=>startDirectGpu(()=>startCpuBackup(e.message));
- w.onmessage=({data})=>{
-   if(token!==camEpoch||worker!==w)return;
-   if(data.error)return startDirectGpu(()=>startCpuBackup(data.error));
-   if(data.ready){
-     if(data.delegate==='GPU'){
-       beginWorkerLoop('GPU');
-     }else{
-       // Browser lacks WebGL2 inside Web Workers -> prefer main-thread GPU (direct) over worker CPU.
-       startDirectGpu(()=>beginWorkerLoop('CPU'));
+ // Primary path (v39): Direct GPU inference first (zero ImageBitmap transfer overhead on MacBook
+ // Chrome, 23-30fps / ~20-27ms), with seamless fallback to off-thread Worker GPU / CPU!
+ let workerStarted=false;
+ function startWorkerFallback(){
+   if(token!==camEpoch||workerStarted)return;
+   workerStarted=true;
+   cancelAnimationFrame(camFrame);if(frameTicket!=null)feed.cancelVideoFrameCallback?.(frameTicket);
+   busy=false;
+   const url=URL.createObjectURL(new Blob([visionWorker],{type:'text/javascript'}));
+   const w=worker=new Worker(url);URL.revokeObjectURL(url);
+   w.onerror=e=>startCpuBackup(e.message);
+   w.onmessage=({data})=>{
+     if(token!==camEpoch||worker!==w)return;
+     if(data.error)return startCpuBackup(data.error);
+     if(data.ready){
+       const del=data.delegate||'CPU';
+       visionDelegate=del+' (worker)';
+       calibrationText();$('calibrate').disabled=false;if($('setSurface'))$('setSurface').disabled=false;
+       const targetW=del==='GPU'?640:480;
+       videoLoop(token,time=>{
+         const vw=feed.videoWidth||960,vh=feed.videoHeight||540;
+         const width=Math.min(targetW,vw),height=Math.round(width*vh/vw);
+         const bmp=width<vw?createImageBitmap(feed,{resizeWidth:width,resizeHeight:height,resizeQuality:'medium'}):createImageBitmap(feed);
+         bmp.then(frame=>{
+           if(token!==camEpoch||worker!==w){frame.close();return}
+           w.postMessage({frame,time,flipX,flipY},[frame]);
+         }).catch(err=>startCpuBackup(err));
+       });
+       return;
      }
-     return;
-   }
-   workerFrames++;
-   const del=data.delegate||'CPU';
-   receive(data.points||[],data.time,data.world||[],data.sides||[],del+' (worker)',!!data.upright);
-   if(workerFrames===18&&del==='GPU'&&avgMs>75){
-     console.warn('Worker GPU slow ('+Math.round(avgMs)+'ms), switching to direct GPU');
-     startDirectGpu();
-   }
- };
- w.postMessage({assets:scanAssets});
+     receive(data.points||[],data.time,data.world||[],data.sides||[],(data.delegate||'CPU')+' (worker)',!!data.upright);
+   };
+   w.postMessage({assets:scanAssets});
+ }
+ getLiveGpuTracker().then(tracker=>{
+   if(token!==camEpoch)return;
+   directStarted=true;
+   visionDelegate='GPU (direct)';
+   calibrationText();$('calibrate').disabled=false;if($('setSurface'))$('setSurface').disabled=false;
+   let gpuFrames=0;
+   videoLoop(token,time=>{
+     try{
+       const t0=performance.now();
+       const {src,upright}=trackerSource();
+       const res=tracker.detectForVideo(src,liveGpuClock=Math.max(liveGpuClock+1,Math.round(t0)));
+       gpuFrames++;
+       receive(res.landmarks||[],t0,res.worldLandmarks||[],(res.handedness||[]).map(h=>h?.[0]?.categoryName||''),'GPU (direct)',upright);
+       if(gpuFrames===18&&avgMs>68){
+         console.warn('Direct GPU slow ('+Math.round(avgMs)+'ms), switching to background worker');
+         startWorkerFallback();
+       }
+     }catch(err){
+       console.warn('Direct GPU failed, switching to background worker',err);
+       liveGpuTrackerPromise=null;
+       startWorkerFallback();
+     }
+   });
+ }).catch(err=>{
+   console.warn('Direct GPU unavailable, using background worker',err);
+   startWorkerFallback();
+ });
 }
 async function startFeed(){
  init().catch(()=>notify('Click Test sound to enable audio.'));

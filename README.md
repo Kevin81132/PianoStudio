@@ -2,13 +2,14 @@
 
 Play music, visualize realistic 3D hand movements, and play directly on your table or in the air using your webcam.
 
-**Current version: `v38`**
+**Current version: `v39`**
 
 ## Versions
 
 | Version | Tag | Highlights |
 | --- | --- | --- |
-| **v38** *(Current)* | `v38` | **True Left→Right Spatial 2-Hand Piano & Standard Layout Switcher**: fixed MacBook key positions so piano left-to-right matches your keyboard left-to-right (`Z–M` + `S D G H J` on left half for LH, `Y–\` + `7 8 0 - =` on right half for RH, zero modifiers, full 88 keys `A0–C8` via `←/→`, `` ` ``/`Tab`, `↓/↑`, `Space` sustain); added **Layout** switcher with **Spatial 2-Hand**, **61-Key (VirtualPiano / AutoPiano)** (5 octaves at once), and **GarageBand 1-Row**. |
+| **v39** *(Current)* | `v39` | **MacBook Front-Camera Overhaul & Full 88-Key Camera Piano**: rigid 4-knuckle anchoring (immune to clipped MacBook wrists), dual-filter steady aim + snappy fingertip up-down click detector, full 21-joint whole-hand skeleton overlay with fingertip-only press pointers, **Angle** perspective-trapezoid correction with exact inverse hit-testing, **All 88 keys** camera mode (synced with the `88 keys` checkbox), interactive top **88-key mini-map**, and hands-free `◀ / ▶ Oct` edge shift pads. |
+| **v38** | `v38` | True Left→Right Spatial 2-Hand Piano (`Z–M` + `Y–\`) & standard layout switcher (**Spatial 2-Hand**, **61-Key VirtualPiano / AutoPiano**, and **GarageBand 1-Row**). |
 | **v37** | `v37` | Fixed grand-staff numbers to show exact matching `1–7` simplified pitches (with `♯` and octave dots) instead of `1–5` finger numbers, added `Space` Sustain pedal, and color-coded keycap badges. |
 | **v36** | `v36` | Added `1–7` number-key piano playing with sharp & octave controls (upgraded in `v37` to full two-hand independent 88-key MacBook manuals). |
 | **v35** | `v35` | Simplified `1–7` piano key numbering: numbers white keys `1`–`7` and black keys `♯1`–`♯6` with Jianpu octave dots above/below (Middle C highlighted in teal) in Demo, Play, and Camera modes, plus a **1–7 keys** toggle to switch back to letter names (`C4`) anytime. |

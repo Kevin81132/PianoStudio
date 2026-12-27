@@ -1,4 +1,26 @@
-PIANO STUDIO 38 (v38)
+PIANO STUDIO 39 (v39)
+
+WHAT'S NEW IN v39
+- MacBook Front-Camera Hand Tracking Overhaul:
+  - Anchors whole-hand tracking on your 4 rigid knuckles (5, 9, 13, 17)
+    instead of the wrist so clipped wrists at the bottom edge of a
+    MacBook camera never jump, reset, or swallow taps.
+  - Dual-filter fingertip tap engine: rock-steady key aiming paired with
+    a snappy raw fingertip up-down click detector (fast 55 ms repeats,
+    calibrated for angled laptop webcams).
+  - Draws the full 21-joint hand skeleton subtly (blue LH / teal RH) so
+    you can verify whole-hand accuracy while ONLY the 5 fingertips click
+    keys.
+  - Restores Direct GPU priority for lowest latency on MacBook Chrome
+    with automatic background worker fallback.
+- Perspective Angle Correction & Full 88-Key Camera Mode:
+  - New Angle slider (-25 to +25) tilts the virtual keys in perspective
+    to match your MacBook lid angle, with exact inverse fingertip mapping.
+  - Added 4 octaves and All 88 keys directly to Camera mode (synced with
+    the 88 keys checkbox) so you can play all 88 keys via camera.
+  - In zoomed camera modes (1–4 octaves), use the clickable top 88-key
+    mini-map or hold a fingertip over the left/right ◀ / ▶ Oct edge pads
+    to slide across all 88 keys completely hands-free!
 
 WHAT'S NEW IN v38
 - True Left-to-Right Spatial 2-Hand MacBook Piano (default):
