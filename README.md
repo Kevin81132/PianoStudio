@@ -2,13 +2,14 @@
 
 Play music, visualize realistic 3D hand movements, and play directly on your table or in the air using your webcam.
 
-**Current version: `v35`**
+**Current version: `v36`**
 
 ## Versions
 
 | Version | Tag | Highlights |
 | --- | --- | --- |
-| **v35** *(Current)* | `v35` | **Simplified `1–7` piano key numbering**: numbers white keys `1`–`7` and black keys `♯1`–`♯6` with Jianpu octave dots above/below (Middle C highlighted in teal) in Demo, Play, and Camera modes, plus a **1–7 keys** toggle to switch back to letter names (`C4`) anytime. |
+| **v36** *(Current)* | `v36` | **`1–7` number-key piano playing with sharp & octave controls**: press `1`–`7` (`8`–`0` & Numpad) in Demo or Play mode to play simplified notes; hold `Shift` (or `Space` in Play mode) for `♯` black keys with live visual highlight; tap `−`/`=`, `[`/`]`, or `Z`/`X` to shift range or hold `↑`/`↓`/`Q` for instant temporary octave jumps, with a live active-octave bar above the keys. |
+| **v35** | `v35` | Simplified `1–7` piano key numbering: numbers white keys `1`–`7` and black keys `♯1`–`♯6` with Jianpu octave dots above/below (Middle C highlighted in teal) in Demo, Play, and Camera modes, plus a **1–7 keys** toggle to switch back to letter names (`C4`) anytime. |
 | **v34** | `v34` | Off-main-thread Worker GPU + Hybrid 3D Metric Palm-Normal Tap Engine: upgraded Web Worker GPU pipeline with `0.5 / 0.5 / 0.5` confidences, cloned `modelAssetBuffer` mid-session CPU fallback, and off-thread 180° `OffscreenCanvas` rotation; fused MediaPipe's metric 3D `worldLandmarks` palm-normal depth (in cm) with physical 2D fingertip velocity plus black & white key strike-aim lock. |
 | **v33** | `v33` | Distinct Left/Right glass hand colors & balanced brightness: left hand renders in deeper sapphire-blue translucent glass and right hand in deeper emerald-teal translucent glass (matching the Left/Right legend), with toned-down 3D lighting and softer key-press glow so the hands never look overly bright. |
 | **v32** | `v32` | Clean original `v28` grand staff, matching blue/teal hand colors, and clean upright hand orientation with translucent glass hand texture, subtle 8° 3D depth angle, and expressive 3D finger lift/strike movement. |

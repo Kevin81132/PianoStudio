@@ -653,26 +653,40 @@ function drawJianpuLabel(c,p,yBase,fs,color,isBlack=false){
 let keySignature=null;
 function draw(t){
  const active = live?liveMap():pressedKeys(t);
- if(!live&&part!==-1)for(const [pitch,h] of active)if(h!==part)active.delete(pitch);
+ if(!live){
+   if(part!==-1)for(const [pitch,h] of active)if(h!==part)active.delete(pitch);
+   for(const {p} of pressed.values())if(!active.has(p))active.set(p,Number(p>=60));
+ }
  updateToolbar(t,live?new Map([...pressed.values()].map(v=>[v.p,0])):active);
- const signature=Array.from(active,([pitch,h])=>pitch*2+h).join(',');
+ const effBase=kbBase(),sharpOn=kbSharp(),showRange=live||kbActive;
+ const signature=Array.from(active,([pitch,h])=>pitch*2+h).join(',')+'|'+Array.from(pressed.values(),v=>v.p).join(',')+'|'+effBase+'|'+(sharpOn?1:0)+'|'+(showRange?1:0);
  if(signature!==keySignature){
  keySignature=signature;
  ctx.clearRect(0,0,W,H);
  if(!table){ctx.fillStyle=gradient(ctx,0,0,0,H,'#c7d7d4','#f8fbfa','#e8f1ef');ctx.fillRect(0,0,W,H)}
  box(ctx,8,topY-5,W-16,6,1,'#963d52');
+ if(showRange){
+   const startK=keys[effBase],endK=keys[Math.min(108,effBase+11)];
+   if(startK&&endK){
+     const rx1=clamp(10+(startK.x-.5-left)*unit,8,W-8);
+     const rx2=clamp(10+(endK.x+.5-left)*unit,8,W-8);
+     if(rx2>rx1+4)box(ctx,rx1,topY-5,rx2-rx1,5,2,sharpOn?'#ffaa33':'#12b39c');
+   }
+ }
  const numbered=!$('keyNums')||$('keyNums').checked;
  for(let black of [false,true])for(let key of keys.slice(21)){
  if(key.black!==black||key.x<=left||key.x>=left+count)continue;
- let x=10+(key.x-left)*unit,h=kh*(black?.615:1),w=unit*(black?.612:1)-1.4,y=topY,hand=active.get(key.p),on=hand!=null,lit=live&&isDown(key.p)?'#ffbb5a':colors[hand];
+ let x=10+(key.x-left)*unit,h=kh*(black?.615:1),w=unit*(black?.612:1)-1.4,y=topY,hand=active.get(key.p),on=hand!=null,lit=isDown(key.p)?'#ffbb5a':colors[hand];
  let dep=on?Math.min(5,unit*.1):0,edge=black?6:8;
+ const inActiveOct=showRange&&key.p>=effBase&&key.p<effBase+12;
+ const sharpArmed=black&&sharpOn&&inActiveOct&&!on;
  ctx.save();ctx.translate(x,y);if(table)ctx.globalAlpha=on?.72:black?.62:.35;
  if(black){ctx.shadowColor='#080819a0';ctx.shadowBlur=6;ctx.shadowOffsetY=5}
  box(ctx,-w/2,0,w,h+edge,3,black?'#090a0f':on?hand?'#138b7a':'#3873b1':'#a3a4aa');
  ctx.shadowColor='transparent';
- let fill=on?gradient(ctx,0,0,0,h,'#ffffff',lit,lit):black?gradient(ctx,-w/2,0,w/2,0,'#14151e','#343640','#272933','#111219'):gradient(ctx,0,0,0,h,'#aaaab1','#f6f6f6','#fffef9');
+ let fill=on?gradient(ctx,0,0,0,h,'#ffffff',lit,lit):black?(sharpArmed?gradient(ctx,-w/2,0,w/2,0,'#1e2938','#3f546d','#314258','#1b2533'):gradient(ctx,-w/2,0,w/2,0,'#14151e','#343640','#272933','#111219')):gradient(ctx,0,0,0,h,'#aaaab1','#f6f6f6','#fffef9');
  box(ctx,-w/2,0,w,h+dep,3,fill);
- if(black){box(ctx,-w*.41,h-5+dep,w*.82,3,1,on?'#ffffff88':'#52525e')}
+ if(black){box(ctx,-w*.41,h-5+dep,w*.82,3,1,on?'#ffffff88':sharpArmed?'#6cf0dc':'#52525e')}
  if(numbered){
    if(!black&&unit>11){
      if(table){
@@ -681,12 +695,12 @@ function draw(t){
        box(ctx,-pw/2,h-32+dep,pw,30,6,'#ffffffd8');
      }
      const fs=clamp(unit*(table?.38:.40),9.5,15.5);
-     const col=on?'#161c30':key.p===60?'#086e61':key.p%12===0?'#2e3c4c':table?'#354454':'#566270';
+     const col=on?'#161c30':inActiveOct?(key.p===effBase?'#086e61':'#253445'):key.p===60?'#086e61':key.p%12===0?'#2e3c4c':table?'#354454':'#566270';
      drawJianpuLabel(ctx,key.p,h-13+dep,fs,col,false);
-   }else if(black&&(table||on||unit>=24)&&unit>15){
+   }else if(black&&(table||on||sharpArmed||unit>=24)&&unit>15){
      if(table)ctx.globalAlpha=1;
      const fs=clamp(unit*.25,8,11.5);
-     const col=on?'#ffffff':table?'#e4ebf4':'#9da6b8';
+     const col=on?'#ffffff':sharpArmed?'#8efae8':table?'#e4ebf4':'#9da6b8';
      drawJianpuLabel(ctx,key.p,h-13+dep,fs,col,true);
    }
  }else if(!black&&(table||key.p%12===0||on)&&unit>14){
@@ -1595,6 +1609,7 @@ for(let id of ['hands','full','digits','keyNums'])if($(id))$(id).onchange=()=>{
 };
 document.onkeydown=e=>{
  if(live)return liveKey(e);
+ if(handleNumberKey(e))return;
  if(['repeat','demoMode','playMode'].includes(e.target.id))return;
  if(e.target===$('humanLabel')&&e.code==='Space')return;
  if($('scan').open||$('library').open||$('versions').open||e.target.tagName==='SELECT'||e.repeat)return;
@@ -1674,9 +1689,21 @@ function updateToolbar(t,active){
  }
 }
 
-let following=true,steps=[],step=0,baseNote=60,advance,completed=false;
-const pressed=new Map(),achieved=new Set();
+let following=true,steps=[],step=0,baseNote=60,advance,completed=false,kbActive=false;
+const pressed=new Map(),achieved=new Set(),kbMods=new Set();
 const pianoCodes='AWSEDFTGYHUJK'.split('').map(l=>'Key'+l);
+// Simplified 1-7 number keyboard map (plus 8-0 for upper Do-Re-Mi & Numpad support)
+const numKeyMap={
+ Digit1:0,Numpad1:0,Digit2:2,Numpad2:2,Digit3:4,Numpad3:4,Digit4:5,Numpad4:5,
+ Digit5:7,Numpad5:7,Digit6:9,Numpad6:9,Digit7:11,Numpad7:11,
+ Digit8:12,Numpad8:12,Digit9:14,Numpad9:14,Digit0:16,Numpad0:16
+};
+const kbSharp=()=>kbMods.has('ShiftLeft')||kbMods.has('ShiftRight')||(live&&kbMods.has('Space'));
+const kbOctDelta=()=>(kbMods.has('ArrowUp')?1:0)-(kbMods.has('ArrowDown')||kbMods.has('KeyQ')?1:0);
+const kbBase=()=>clamp(baseNote+kbOctDelta()*12,24,96);
+function updateOctLabel(){
+ if($('octLabel'))$('octLabel').textContent=noteText(kbBase())+(kbSharp()?' ♯':'');
+}
 const mark=(id,on)=>$(id).setAttribute('aria-pressed',String(on));
 $('repeat').onclick=()=>{repeating=!repeating;mark('repeat',repeating);$('repeat').textContent=repeating?'↻ Repeat on':'↻ Repeat';notify(repeating?'Song repeat on':'Song repeat off')};
 function isDown(p){for(const v of pressed.values())if(v.p===p)return true;return false}
@@ -1705,7 +1732,7 @@ function refreshGuide(){
  $('backStep').disabled=!following||!step;
  $('nextStep').disabled=!following;
  $('nextStep').textContent=completed?'Restart':'Next';
- $('octLabel').textContent=noteText(baseNote);
+ updateOctLabel();
  if(live)render();
 }
 function goStep(i){
@@ -1720,11 +1747,11 @@ function resetGuide(){
  }
  goStep(0);
 }
-function pressNote(id,p,velocity=90){
- if(!live||$('scan').open||$('library').open||$('versions').open||p<21||p>108||!Number.isInteger(p)||pressed.get(id)?.p===p)return;
+function pressNote(id,p,velocity=90,allowDemo=false){
+ if((!live&&!allowDemo)||$('scan').open||$('library').open||$('versions').open||p<21||p>108||!Number.isInteger(p)||pressed.get(id)?.p===p)return;
  releaseNote(id);
  const voice={p};pressed.set(id,voice);
- if(id!=='sound-test'&&following&&!completed&&steps[step]?.some(n=>n.p===p)){
+ if(live&&id!=='sound-test'&&following&&!completed&&steps[step]?.some(n=>n.p===p)){
    achieved.add(p);
    if(!advance&&steps[step].every(n=>achieved.has(n.p)))advance=setTimeout(()=>goStep(step+1),240);
  }
@@ -1741,7 +1768,7 @@ function pressNote(id,p,velocity=90){
 }
 let guideFrame;
 function queueGuideFrame(){
- if(!guideFrame)guideFrame=requestAnimationFrame(()=>{guideFrame=0;if(live)refreshGuide()});
+ if(!guideFrame)guideFrame=requestAnimationFrame(()=>{guideFrame=0;if(live)refreshGuide();else render()});
 }
 function releaseNote(id){
  const v=pressed.get(id);if(!v)return;pressed.delete(id);
@@ -1749,7 +1776,7 @@ function releaseNote(id){
    v.gain.gain.setTargetAtTime(0,audio.currentTime,soundMode==='piano'?.14:.036);
    v.source.stop(audio.currentTime+.85);
  }
- if(live)queueGuideFrame();
+ queueGuideFrame();
 }
 function silence(){for(const id of [...pressed.keys()])releaseNote(id)}
 function setLive(on){
@@ -1781,16 +1808,61 @@ for(const id of ['guideMode','freeMode'])$(id).onclick=()=>{
  following=id==='guideMode';mark('guideMode',following);mark('freeMode',!following);
  silence();layout();goStep(step)
 };
+function shiftOctave(delta){
+ baseNote=clamp(baseNote+delta*12,24,96);
+ kbActive=true;
+ updateOctLabel();
+ if(live){layout();refreshGuide()}
+ else{keySignature=null;render()}
+}
+function handleNumberKey(e){
+ if(e.ctrlKey||e.altKey||e.metaKey||$('scan').open||$('library').open||$('versions').open)return false;
+ const tag=e.target?.tagName;
+ if(tag==='SELECT'||tag==='TEXTAREA'||(tag==='INPUT'&&['text','search','number','email','url','password'].includes(e.target.type)))return false;
+ const c=e.code;
+ // Modifiers: Shift (or Space in Play mode) = sharp black keys; ArrowUp / ArrowDown / Q = temporary octave range.
+ if(c==='ShiftLeft'||c==='ShiftRight'||c==='ArrowUp'||c==='ArrowDown'||c==='KeyQ'||(live&&c==='Space')){
+   if(c==='ArrowUp'||c==='ArrowDown'||(live&&c==='Space'))e.preventDefault();
+   if(!kbMods.has(c)){
+     kbMods.add(c);kbActive=true;updateOctLabel();queueGuideFrame();
+   }
+   return c!=='ShiftLeft'&&c!=='ShiftRight';
+ }
+ if(e.repeat)return false;
+ // Permanent octave range shift: - / =, [ / ], or Z / X (and ArrowLeft / ArrowRight in Play mode).
+ if(c==='Minus'||c==='BracketLeft'||c==='KeyZ'||(live&&c==='ArrowLeft')){
+   e.preventDefault();shiftOctave(-1);return true;
+ }
+ if(c==='Equal'||c==='BracketRight'||c==='KeyX'||(live&&c==='ArrowRight')){
+   e.preventDefault();shiftOctave(1);return true;
+ }
+ if(c in numKeyMap){
+   e.preventDefault();kbActive=true;
+   const sharp=e.shiftKey||kbSharp();
+   const pitch=clamp(kbBase()+numKeyMap[c]+(sharp?1:0),21,108);
+   pressNote('kb/'+c,pitch,94,true);
+   return true;
+ }
+ return false;
+}
 function liveKey(e){
+ if(handleNumberKey(e))return;
  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||$('scan').open||$('library').open||$('versions').open||e.target.tagName==='SELECT')return;
  const i=pianoCodes.indexOf(e.code);
- if(i>=0){e.preventDefault();pressNote(e.code,baseNote+i)}
- if(e.code==='KeyZ')$('octDown').click();
- if(e.code==='KeyX')$('octUp').click();
+ if(i>=0){e.preventDefault();pressNote('kb/'+e.code,kbBase()+i,92,true)}
 }
-window.addEventListener('keyup',e=>releaseNote(e.code));
-$('octDown').onclick=()=>{baseNote=Math.max(24,baseNote-12);layout();refreshGuide()};
-$('octUp').onclick=()=>{baseNote=Math.min(96,baseNote+12);layout();refreshGuide()};
+window.addEventListener('keyup',e=>{
+ const c=e.code;
+ if(kbMods.delete(c)){updateOctLabel();queueGuideFrame()}
+ releaseNote('kb/'+c);
+ releaseNote(c);
+});
+window.addEventListener('blur',()=>{
+ if(kbMods.size){kbMods.clear();updateOctLabel()}
+ for(const id of [...pressed.keys()])if(id.startsWith('kb/'))releaseNote(id);
+});
+$('octDown').onclick=()=>shiftOctave(-1);
+$('octUp').onclick=()=>shiftOctave(1);
 function hit(x,y){
  if(y<topY||y>topY+kh||x<10||x>W-10)return;
  const u=(x-10)/unit+left;

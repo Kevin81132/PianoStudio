@@ -1,4 +1,16 @@
-PIANO STUDIO 35 (v35)
+PIANO STUDIO 36 (v36)
+
+WHAT'S NEW IN v36
+- Play directly with keyboard number keys (1–7, plus 8–0 & Numpad) in
+  both Demo and Play modes:
+  - 1–7 play C–B (Do–Ti) in your active octave; 8–0 play upper 1–3.
+  - Hold Shift (or Space in Play mode) + 1/2/4/5/6 to play black keys
+    (♯1, ♯2, ♯4, ♯5, ♯6) — armed black keys glow softly on the keyboard.
+  - Tap - / =, [ / ], or Z / X (or ← / → in Play mode) to shift your
+    active octave range up or down (C2–C7), shown by a teal range bar.
+  - Hold ↑ or ↓ (or Q for lower octave) to jump up/down one octave
+    temporarily while playing 1–7.
+  - Classic A W S E D F T G Y H U J K chromatic keys still work too.
 
 WHAT'S NEW IN v35
 - Simplified 1–7 piano key numbering (Jianpu): labels every white key
