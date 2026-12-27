@@ -1,4 +1,18 @@
-PIANO STUDIO 37 (v37)
+PIANO STUDIO 38 (v38)
+
+WHAT'S NEW IN v38
+- True Left-to-Right Spatial 2-Hand MacBook Piano (default):
+  - Piano position now matches your physical MacBook keyboard from left
+    to right with zero hand collisions and zero Shift keys for black keys:
+    - Left half = Left Hand (C3–B3, blue):  Z X C V B N M  (+ S D G H J)
+    - Right half = Right Hand (C4–C5, teal): Y U I O P [ ] \ (+ 7 8 0 - =)
+  - Shift across all 88 keys (A0–C8) with ←/→ (both), `/Tab (LH), ↓/↑ (RH),
+    and hold Space in Play mode for Sustain Pedal.
+- Keyboard Layout switcher in Play mode:
+  - Spatial 2-Hand (default): Left-to-right physical 2-hand piano.
+  - 61-Key (VirtualPiano / AutoPiano): Full 5-octave C2–C7 standard layout
+    (1–0, Q–P, A–L, Z–M + Shift for black keys, ←/→ across all 88 keys).
+  - GarageBand 1-Row: Classic continuous A–' (+ W E T Y U O P ]) layout.
 
 WHAT'S NEW IN v37
 - Two-Hand 88-Key MacBook Piano Split (zero modifier keys needed!):
