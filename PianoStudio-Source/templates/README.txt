@@ -1,4 +1,24 @@
-PIANO STUDIO 36 (v36)
+PIANO STUDIO 37 (v37)
+
+WHAT'S NEW IN v37
+- Two-Hand 88-Key MacBook Piano Split (zero modifier keys needed!):
+  - Left Hand (Lower manual, default C3–E4, blue keycaps):
+    White keys: Z X C V B N M , . /
+    Black keys:  S D   G H J   L ;
+  - Right Hand (Upper manual, default C4–G5, teal keycaps):
+    White keys: Q W E R T Y U I O P [ ]
+    Black keys:  2 3   5 6 7   9 0   =
+  - Play BOTH hands (white keys, black keys, and chords) at the same
+    time across all 88 piano keys (A0 through C8):
+    - ← / → shifts BOTH hands together down / up 1 octave
+    - ` / Tab (or Shift+← / →) shifts Left Hand down / up (reaches A0)
+    - ↓ / ↑ shifts Right Hand down / up (reaches C8)
+    - Hold Space in Play mode for a real Sustain Pedal
+  - Color-coded keycap badges (toggleable via "Key caps") and blue/teal
+    top range bars show your active keys right on the piano.
+- Fixed Demo & Play sheet-music note numbers: when "1–7 notes" is on,
+  the grand staff now shows the exact 1–7 simplified pitch (with ♯ and
+  octave dots) matching the piano keys 1-to-1 instead of finger numbers.
 
 WHAT'S NEW IN v36
 - Play directly with keyboard number keys (1–7, plus 8–0 & Numpad) in

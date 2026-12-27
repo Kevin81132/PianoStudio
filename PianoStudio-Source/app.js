@@ -578,11 +578,34 @@ function engrave(start,paper){
  for(const m of marks){
    const noteX=m.tick.getAbsoluteX()+5;
    points.push({b:m.b,x:noteX});
-   if($('digits').checked && m.ns.length===1 && m.ns[0].f!=null && m.ns[0].b>=m.b-.12 && m.ns[0].b<m.b+.13){
+   const struck=m.ns.filter(n=>n.b>=m.b-.12&&n.b<m.b+.13);
+   if(!struck.length)continue;
+   const numbered=!$('keyNums')||$('keyNums').checked;
+   if(numbered){
+     // Show exact simplified 1-7 note numbers (with ♯ and octave dots) matching the piano keys 1-to-1!
+     const sorted=[...struck].sort((a,b)=>b.p-a.p);
+     const ys=m.tick.getYs();
+     const baseY=m.h?Math.min(34,Math.min(...ys)-36):Math.max(236,Math.max(...ys)+38);
+     const col=m.h?'#087866':'#275da6';
+     sorted.forEach((n,idx)=>{
+       const info=jianpuMap[n.p%12];
+       const octShift=Math.floor(n.p/12)-5;
+       const dots=Math.min(3,Math.abs(octShift));
+       const y=m.h?(baseY-(sorted.length-1-idx)*15):(baseY+idx*15);
+       const txt=(info.s?'♯':'')+info.n;
+       let el='<g fill="'+col+'"><text x="'+noteX.toFixed(1)+'" y="'+y.toFixed(1)+'" text-anchor="middle" font-family="system-ui,Arial,sans-serif" font-size="11" font-weight="700">'+txt+'</text>';
+       for(let d=0;d<dots;d++){
+         const dy=octShift>0?(y-10.5-d*3):(y+3.2+d*3);
+         el+='<circle cx="'+(noteX+(info.s?2:0)).toFixed(1)+'" cy="'+dy.toFixed(1)+'" r="1.15"/>';
+       }
+       el+='</g>';
+       svg.insertAdjacentHTML('beforeend',el);
+     });
+   }else if($('digits').checked && struck.length===1 && struck[0].f!=null){
      const y=m.h ? Math.min(42,m.tick.getYs()[0]-43) : Math.max(230,m.tick.getYs()[0]+44);
      ctx.save();
      ctx.setFont('Arial',10,'bold').setFillStyle(m.h?'#087866':'#275da6');
-     ctx.fillText(String(m.ns[0].f+1),noteX-3,y);
+     ctx.fillText(String(struck[0].f+1),noteX-3,y);
      ctx.restore();
    }
  }
@@ -607,10 +630,11 @@ function layout(){
  for(let c of [canvas,layer,outline]){c.width=W*dpr;c.height=H*dpr;c.getContext('2d').scale(dpr,dpr)}
  let min=keys[song.lo].x,max=keys[song.hi].x;
  if(live){
-   if(!following){min=keys[baseNote].x;max=keys[baseNote+12].x}
-   else{min=Math.min(min,keys[baseNote].x);max=Math.max(max,keys[baseNote+12].x)}
+   const loK=keys[clamp(lhBase,21,108)].x,hiK=keys[clamp(rhBase+19,21,108)].x;
+   if(!following){min=Math.min(loK,hiK);max=Math.max(loK,hiK)}
+   else{min=Math.min(min,loK);max=Math.max(max,hiK)}
  }
- count=$('full').checked?52:live&&!following?19:clamp(Math.max(Math.ceil(max-min)+5,Math.round(W/(H*.096))),15,52);
+ count=$('full').checked?52:live&&!following?clamp(Math.ceil(max-min)+3,22,52):clamp(Math.max(Math.ceil(max-min)+5,Math.round(W/(H*.096))),15,52);
  left=clamp(Math.round((min+max-count)/2),0,52-count);unit=(W-20)/count;
  topY=16;kh=Math.min(H*.455,unit*6.2);page=null;
  if(table){
@@ -658,35 +682,53 @@ function draw(t){
    for(const {p} of pressed.values())if(!active.has(p))active.set(p,Number(p>=60));
  }
  updateToolbar(t,live?new Map([...pressed.values()].map(v=>[v.p,0])):active);
- const effBase=kbBase(),sharpOn=kbSharp(),showRange=live||kbActive;
- const signature=Array.from(active,([pitch,h])=>pitch*2+h).join(',')+'|'+Array.from(pressed.values(),v=>v.p).join(',')+'|'+effBase+'|'+(sharpOn?1:0)+'|'+(showRange?1:0);
+ const showHints=($('keyHints')?$('keyHints').checked:true)&&(live||kbActive);
+ const signature=Array.from(active,([pitch,h])=>pitch*2+h).join(',')+'|'+Array.from(pressed.values(),v=>v.p).join(',')+'|'+lhBase+'|'+rhBase+'|'+(sustainDown?1:0)+'|'+(showHints?1:0);
  if(signature!==keySignature){
  keySignature=signature;
  ctx.clearRect(0,0,W,H);
  if(!table){ctx.fillStyle=gradient(ctx,0,0,0,H,'#c7d7d4','#f8fbfa','#e8f1ef');ctx.fillRect(0,0,W,H)}
  box(ctx,8,topY-5,W-16,6,1,'#963d52');
- if(showRange){
-   const startK=keys[effBase],endK=keys[Math.min(108,effBase+11)];
-   if(startK&&endK){
-     const rx1=clamp(10+(startK.x-.5-left)*unit,8,W-8);
-     const rx2=clamp(10+(endK.x+.5-left)*unit,8,W-8);
-     if(rx2>rx1+4)box(ctx,rx1,topY-5,rx2-rx1,5,2,sharpOn?'#ffaa33':'#12b39c');
-   }
+ // Show active Left Hand (blue) & Right Hand (teal) keyboard ranges along the top rail.
+ const lhCaps=new Map(),rhCaps=new Map();
+ if(showHints&&!table){
+   for(const [code,[off,lbl]] of Object.entries(lhMap)){const p=lhBase+off;if(p>=21&&p<=108)lhCaps.set(p,lbl)}
+   for(const [code,[off,lbl]] of Object.entries(rhMap)){const p=rhBase+off;if(p>=21&&p<=108)rhCaps.set(p,lbl)}
+   const drawRangeBar=(loP,hiP,yOff,col)=>{
+     const k1=keys[clamp(loP,21,108)],k2=keys[clamp(hiP,21,108)];
+     if(!k1||!k2)return;
+     const rx1=clamp(10+(k1.x-.5-left)*unit,8,W-8),rx2=clamp(10+(k2.x+.5-left)*unit,8,W-8);
+     if(rx2>rx1+4)box(ctx,rx1,topY-5+yOff,rx2-rx1,3.2,1.5,col);
+   };
+   drawRangeBar(Math.max(21,lhBase),Math.min(108,lhBase+16),0,'#4686ee');
+   drawRangeBar(Math.max(21,rhBase),Math.min(108,rhBase+19),2.8,'#10a991');
  }
  const numbered=!$('keyNums')||$('keyNums').checked;
  for(let black of [false,true])for(let key of keys.slice(21)){
  if(key.black!==black||key.x<=left||key.x>=left+count)continue;
  let x=10+(key.x-left)*unit,h=kh*(black?.615:1),w=unit*(black?.612:1)-1.4,y=topY,hand=active.get(key.p),on=hand!=null,lit=isDown(key.p)?'#ffbb5a':colors[hand];
  let dep=on?Math.min(5,unit*.1):0,edge=black?6:8;
- const inActiveOct=showRange&&key.p>=effBase&&key.p<effBase+12;
- const sharpArmed=black&&sharpOn&&inActiveOct&&!on;
  ctx.save();ctx.translate(x,y);if(table)ctx.globalAlpha=on?.72:black?.62:.35;
  if(black){ctx.shadowColor='#080819a0';ctx.shadowBlur=6;ctx.shadowOffsetY=5}
  box(ctx,-w/2,0,w,h+edge,3,black?'#090a0f':on?hand?'#138b7a':'#3873b1':'#a3a4aa');
  ctx.shadowColor='transparent';
- let fill=on?gradient(ctx,0,0,0,h,'#ffffff',lit,lit):black?(sharpArmed?gradient(ctx,-w/2,0,w/2,0,'#1e2938','#3f546d','#314258','#1b2533'):gradient(ctx,-w/2,0,w/2,0,'#14151e','#343640','#272933','#111219')):gradient(ctx,0,0,0,h,'#aaaab1','#f6f6f6','#fffef9');
+ let fill=on?gradient(ctx,0,0,0,h,'#ffffff',lit,lit):black?gradient(ctx,-w/2,0,w/2,0,'#14151e','#343640','#272933','#111219'):gradient(ctx,0,0,0,h,'#aaaab1','#f6f6f6','#fffef9');
  box(ctx,-w/2,0,w,h+dep,3,fill);
- if(black){box(ctx,-w*.41,h-5+dep,w*.82,3,1,on?'#ffffff88':sharpArmed?'#6cf0dc':'#52525e')}
+ if(black){box(ctx,-w*.41,h-5+dep,w*.82,3,1,on?'#ffffff88':'#52525e')}
+ // Subtle MacBook keycap hint above the 1-7 note label when playing via keyboard.
+ if(showHints&&!table){
+   const rCap=rhCaps.get(key.p),lCap=lhCaps.get(key.p);
+   const cap=rCap||lCap,isRH=!!rCap;
+   if(cap&&((!black&&unit>12)||(black&&unit>15))){
+     const capY=black?h-31+dep:h-37+dep;
+     const cfs=clamp(unit*(black?.24:.30),7.5,11);
+     const bw=Math.max(cfs*1.35,black?w*.76:Math.min(w*.72,22)),bh=cfs+5;
+     box(ctx,-bw/2,capY-bh/2,bw,bh,3.5,on?'#161c30d0':black?(isRH?'#0b6e61e6':'#2c5fb8e6'):(isRH?'#dff5f0':'#e2ecfc'));
+     ctx.fillStyle=on?'#fff':black?'#f2fbf9':(isRH?'#08665a':'#2252a6');
+     ctx.font='700 '+cfs+'px system-ui';ctx.textAlign='center';
+     ctx.fillText(cap,0,capY+cfs*.35);
+   }
+ }
  if(numbered){
    if(!black&&unit>11){
      if(table){
@@ -695,12 +737,12 @@ function draw(t){
        box(ctx,-pw/2,h-32+dep,pw,30,6,'#ffffffd8');
      }
      const fs=clamp(unit*(table?.38:.40),9.5,15.5);
-     const col=on?'#161c30':inActiveOct?(key.p===effBase?'#086e61':'#253445'):key.p===60?'#086e61':key.p%12===0?'#2e3c4c':table?'#354454':'#566270';
+     const col=on?'#161c30':key.p===60?'#086e61':key.p%12===0?'#2e3c4c':table?'#354454':'#566270';
      drawJianpuLabel(ctx,key.p,h-13+dep,fs,col,false);
-   }else if(black&&(table||on||sharpArmed||unit>=24)&&unit>15){
+   }else if(black&&(table||on||unit>=22)&&unit>15){
      if(table)ctx.globalAlpha=1;
      const fs=clamp(unit*.25,8,11.5);
-     const col=on?'#ffffff':sharpArmed?'#8efae8':table?'#e4ebf4':'#9da6b8';
+     const col=on?'#ffffff':table?'#e4ebf4':'#9da6b8';
      drawJianpuLabel(ctx,key.p,h-13+dep,fs,col,true);
    }
  }else if(!black&&(table||key.p%12===0||on)&&unit>14){
@@ -1602,14 +1644,16 @@ $('speed').oninput=()=>{let t=position();speed=+$('speed').value;$('rate').textC
 $('rate').onclick=()=>{$('speed').value=1;$('speed').oninput()};
 try{
  if($('keyNums')&&localStorage.getItem('studioKeyNums')==='off')$('keyNums').checked=false;
+ if($('keyHints')&&localStorage.getItem('studioKeyHints')==='off')$('keyHints').checked=false;
 }catch{}
-for(let id of ['hands','full','digits','keyNums'])if($(id))$(id).onchange=()=>{
+for(let id of ['hands','full','digits','keyNums','keyHints'])if($(id))$(id).onchange=()=>{
  if(id==='keyNums')try{localStorage.setItem('studioKeyNums',$('keyNums').checked?'on':'off')}catch{}
+ if(id==='keyHints')try{localStorage.setItem('studioKeyHints',$('keyHints').checked?'on':'off')}catch{}
  keySignature=null;layout();render();
 };
 document.onkeydown=e=>{
  if(live)return liveKey(e);
- if(handleNumberKey(e))return;
+ if(handlePianoKey(e))return;
  if(['repeat','demoMode','playMode'].includes(e.target.id))return;
  if(e.target===$('humanLabel')&&e.code==='Space')return;
  if($('scan').open||$('library').open||$('versions').open||e.target.tagName==='SELECT'||e.repeat)return;
@@ -1689,20 +1733,45 @@ function updateToolbar(t,active){
  }
 }
 
-let following=true,steps=[],step=0,baseNote=60,advance,completed=false,kbActive=false;
-const pressed=new Map(),achieved=new Set(),kbMods=new Set();
-const pianoCodes='AWSEDFTGYHUJK'.split('').map(l=>'Key'+l);
-// Simplified 1-7 number keyboard map (plus 8-0 for upper Do-Re-Mi & Numpad support)
-const numKeyMap={
- Digit1:0,Numpad1:0,Digit2:2,Numpad2:2,Digit3:4,Numpad3:4,Digit4:5,Numpad4:5,
- Digit5:7,Numpad5:7,Digit6:9,Numpad6:9,Digit7:11,Numpad7:11,
- Digit8:12,Numpad8:12,Digit9:14,Numpad9:14,Digit0:16,Numpad0:16
+let following=true,steps=[],step=0,baseNote=60,lhBase=48,rhBase=60,advance,completed=false,kbActive=false,sustainDown=false;
+const pressed=new Map(),achieved=new Set(),sustainedVoices=[];
+// Two-Hand 88-Key MacBook Piano Split (v37):
+// Real piano geometry on 2 independent 2-row manuals so BOTH hands play white & black keys
+// simultaneously with ZERO modifier keys, spanning all 88 keys (A0..C8) via octave controls!
+// Lower manual (Left Hand, default C3..E4): Bottom row = white keys, Home row = black keys.
+const lhMap={
+ KeyZ:[0,'Z'],KeyS:[1,'S'],KeyX:[2,'X'],KeyD:[3,'D'],KeyC:[4,'C'],
+ KeyV:[5,'V'],KeyG:[6,'G'],KeyB:[7,'B'],KeyH:[8,'H'],KeyN:[9,'N'],KeyJ:[10,'J'],KeyM:[11,'M'],
+ Comma:[12,','],KeyL:[13,'L'],Period:[14,'.'],Semicolon:[15,';'],Slash:[16,'/']
 };
-const kbSharp=()=>kbMods.has('ShiftLeft')||kbMods.has('ShiftRight')||(live&&kbMods.has('Space'));
-const kbOctDelta=()=>(kbMods.has('ArrowUp')?1:0)-(kbMods.has('ArrowDown')||kbMods.has('KeyQ')?1:0);
-const kbBase=()=>clamp(baseNote+kbOctDelta()*12,24,96);
+// Upper manual (Right Hand, default C4..G5): Top letter row = white keys, Number row = black keys.
+const rhMap={
+ KeyQ:[0,'Q'],Digit2:[1,'2'],KeyW:[2,'W'],Digit3:[3,'3'],KeyE:[4,'E'],
+ KeyR:[5,'R'],Digit5:[6,'5'],KeyT:[7,'T'],Digit6:[8,'6'],KeyY:[9,'Y'],Digit7:[10,'7'],KeyU:[11,'U'],
+ KeyI:[12,'I'],Digit9:[13,'9'],KeyO:[14,'O'],Digit0:[15,'0'],KeyP:[16,'P'],
+ BracketLeft:[17,'['],Equal:[18,'='],BracketRight:[19,']']
+};
 function updateOctLabel(){
- if($('octLabel'))$('octLabel').textContent=noteText(kbBase())+(kbSharp()?' ♯':'');
+ const lhText=lhBase<=12?'A0':noteText(lhBase);
+ const rhText=noteText(rhBase);
+ if($('lhLabel'))$('lhLabel').textContent='LH '+lhText;
+ if($('octLabel'))$('octLabel').textContent='RH '+rhText;
+}
+function setSustain(on){
+ if(sustainDown===on)return;
+ sustainDown=on;
+ if(!on){
+   while(sustainedVoices.length)fadeOutVoice(sustainedVoices.pop());
+ }
+ const el=$('foot2');
+ if(el&&live){
+   const face=el.querySelector('.pedalFace');
+   el.setAttribute('transform',on?'scale(1 .82)':'scale(1 1)');
+   if(face){face.setAttribute('fill',on?'url(#pedalCyan)':'url(#gold)');face.setAttribute('filter',on?'url(#cyanGlow)':'')}
+   el.nextElementSibling.setAttribute('fill',on?'#38f3ff':'#36466b');
+   $('pedtext').textContent=on?'Sustain':'Released';
+ }
+ queueGuideFrame();
 }
 const mark=(id,on)=>$(id).setAttribute('aria-pressed',String(on));
 $('repeat').onclick=()=>{repeating=!repeating;mark('repeat',repeating);$('repeat').textContent=repeating?'↻ Repeat on':'↻ Repeat';notify(repeating?'Song repeat on':'Song repeat off')};
@@ -1719,10 +1788,17 @@ function guidePoses(){
  return pairPoses(song.poses,t,new Map(group.map(n=>[n.p,n.h])));
 }
 function updateOctave(){
- const pitches=(steps[step]||[]).map(n=>n.p);
- if(following&&pitches.length&&!(table?pitches.every(p=>keys[p].x>left&&keys[p].x<left+count):pitches.some(p=>p>=baseNote&&p<=baseNote+12))){
-   baseNote=clamp(Math.floor(pitches.at(-1)/12)*12,24,96);
+ const group=steps[step]||[];
+ if(!following||!group.length)return;
+ const lhNotes=group.filter(n=>n.h===0).map(n=>n.p);
+ const rhNotes=group.filter(n=>n.h===1).map(n=>n.p);
+ if(lhNotes.length&&lhNotes.some(p=>p<lhBase||p>lhBase+16)){
+   lhBase=clamp(Math.floor(Math.min(...lhNotes)/12)*12,12,84);
  }
+ if(rhNotes.length&&rhNotes.some(p=>p<rhBase||p>rhBase+19)){
+   rhBase=clamp(Math.floor(Math.min(...rhNotes)/12)*12,36,96);
+ }
+ baseNote=rhBase;
 }
 function refreshGuide(){
  const group=steps[step]||[],names=group.filter(n=>!achieved.has(n.p)).map(n=>noteText(n.p));
@@ -1770,15 +1846,28 @@ let guideFrame;
 function queueGuideFrame(){
  if(!guideFrame)guideFrame=requestAnimationFrame(()=>{guideFrame=0;if(live)refreshGuide();else render()});
 }
+function fadeOutVoice(v){
+ if(v?.source){
+   try{
+     v.gain.gain.setTargetAtTime(0,audio.currentTime,soundMode==='piano'?.14:.036);
+     v.source.stop(audio.currentTime+.85);
+   }catch{}
+ }
+}
 function releaseNote(id){
  const v=pressed.get(id);if(!v)return;pressed.delete(id);
- if(v.source){
-   v.gain.gain.setTargetAtTime(0,audio.currentTime,soundMode==='piano'?.14:.036);
-   v.source.stop(audio.currentTime+.85);
+ if(sustainDown&&id.startsWith('kb/')){
+   sustainedVoices.push(v);
+ }else{
+   fadeOutVoice(v);
  }
  queueGuideFrame();
 }
-function silence(){for(const id of [...pressed.keys()])releaseNote(id)}
+function silence(){
+ setSustain(false);
+ while(sustainedVoices.length)fadeOutVoice(sustainedVoices.pop());
+ for(const id of [...pressed.keys()])releaseNote(id);
+}
 function setLive(on){
  if(on===live)return;
  if(on){
@@ -1808,61 +1897,65 @@ for(const id of ['guideMode','freeMode'])$(id).onclick=()=>{
  following=id==='guideMode';mark('guideMode',following);mark('freeMode',!following);
  silence();layout();goStep(step)
 };
-function shiftOctave(delta){
- baseNote=clamp(baseNote+delta*12,24,96);
+function shiftOctave(which,delta){
+ if(which==='lh'||which==='both')lhBase=clamp(lhBase+delta*12,12,84);
+ if(which==='rh'||which==='both'){rhBase=clamp(rhBase+delta*12,36,96);baseNote=rhBase}
  kbActive=true;
  updateOctLabel();
  if(live){layout();refreshGuide()}
  else{keySignature=null;render()}
 }
-function handleNumberKey(e){
+function handlePianoKey(e){
  if(e.ctrlKey||e.altKey||e.metaKey||$('scan').open||$('library').open||$('versions').open)return false;
  const tag=e.target?.tagName;
  if(tag==='SELECT'||tag==='TEXTAREA'||(tag==='INPUT'&&['text','search','number','email','url','password'].includes(e.target.type)))return false;
  const c=e.code;
- // Modifiers: Shift (or Space in Play mode) = sharp black keys; ArrowUp / ArrowDown / Q = temporary octave range.
- if(c==='ShiftLeft'||c==='ShiftRight'||c==='ArrowUp'||c==='ArrowDown'||c==='KeyQ'||(live&&c==='Space')){
-   if(c==='ArrowUp'||c==='ArrowDown'||(live&&c==='Space'))e.preventDefault();
-   if(!kbMods.has(c)){
-     kbMods.add(c);kbActive=true;updateOctLabel();queueGuideFrame();
-   }
-   return c!=='ShiftLeft'&&c!=='ShiftRight';
+ // Hold Space in Play mode for real piano Sustain Pedal.
+ if(live&&c==='Space'){
+   e.preventDefault();
+   if(!e.repeat)setSustain(true);
+   return true;
  }
  if(e.repeat)return false;
- // Permanent octave range shift: - / =, [ / ], or Z / X (and ArrowLeft / ArrowRight in Play mode).
- if(c==='Minus'||c==='BracketLeft'||c==='KeyZ'||(live&&c==='ArrowLeft')){
-   e.preventDefault();shiftOctave(-1);return true;
- }
- if(c==='Equal'||c==='BracketRight'||c==='KeyX'||(live&&c==='ArrowRight')){
-   e.preventDefault();shiftOctave(1);return true;
- }
- if(c in numKeyMap){
+ // Full 88-key range shifting (never collides with any playing key):
+ // Left/Right arrows shift BOTH hands together; Shift+Left/Right or `/Tab shift LH; Up/Down shift RH.
+ if(c==='ArrowLeft'){e.preventDefault();shiftOctave(e.shiftKey?'lh':'both',-1);return true}
+ if(c==='ArrowRight'){e.preventDefault();shiftOctave(e.shiftKey?'lh':'both',1);return true}
+ if(c==='ArrowDown'){e.preventDefault();shiftOctave('rh',-1);return true}
+ if(c==='ArrowUp'){e.preventDefault();shiftOctave('rh',1);return true}
+ if(c==='Backquote'){e.preventDefault();shiftOctave('lh',-1);return true}
+ if(c==='Tab'){e.preventDefault();shiftOctave('lh',1);return true}
+ if(c in lhMap){
    e.preventDefault();kbActive=true;
-   const sharp=e.shiftKey||kbSharp();
-   const pitch=clamp(kbBase()+numKeyMap[c]+(sharp?1:0),21,108);
-   pressNote('kb/'+c,pitch,94,true);
+   const p=lhBase+lhMap[c][0];
+   if(p>=21&&p<=108)pressNote('kb/'+c,p,92,true);
+   return true;
+ }
+ if(c in rhMap){
+   e.preventDefault();kbActive=true;
+   const p=rhBase+rhMap[c][0];
+   if(p>=21&&p<=108)pressNote('kb/'+c,p,94,true);
    return true;
  }
  return false;
 }
 function liveKey(e){
- if(handleNumberKey(e))return;
- if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||$('scan').open||$('library').open||$('versions').open||e.target.tagName==='SELECT')return;
- const i=pianoCodes.indexOf(e.code);
- if(i>=0){e.preventDefault();pressNote('kb/'+e.code,kbBase()+i,92,true)}
+ handlePianoKey(e);
 }
 window.addEventListener('keyup',e=>{
  const c=e.code;
- if(kbMods.delete(c)){updateOctLabel();queueGuideFrame()}
+ if(c==='Space'&&sustainDown)setSustain(false);
  releaseNote('kb/'+c);
  releaseNote(c);
 });
 window.addEventListener('blur',()=>{
- if(kbMods.size){kbMods.clear();updateOctLabel()}
+ setSustain(false);
  for(const id of [...pressed.keys()])if(id.startsWith('kb/'))releaseNote(id);
 });
-$('octDown').onclick=()=>shiftOctave(-1);
-$('octUp').onclick=()=>shiftOctave(1);
+if($('lhDown'))$('lhDown').onclick=()=>shiftOctave('lh',-1);
+if($('lhUp'))$('lhUp').onclick=()=>shiftOctave('lh',1);
+$('octDown').onclick=()=>shiftOctave('rh',-1);
+$('octUp').onclick=()=>shiftOctave('rh',1);
 function hit(x,y){
  if(y<topY||y>topY+kh||x<10||x>W-10)return;
  const u=(x-10)/unit+left;

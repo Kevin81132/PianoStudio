@@ -2,13 +2,14 @@
 
 Play music, visualize realistic 3D hand movements, and play directly on your table or in the air using your webcam.
 
-**Current version: `v36`**
+**Current version: `v37`**
 
 ## Versions
 
 | Version | Tag | Highlights |
 | --- | --- | --- |
-| **v36** *(Current)* | `v36` | **`1–7` number-key piano playing with sharp & octave controls**: press `1`–`7` (`8`–`0` & Numpad) in Demo or Play mode to play simplified notes; hold `Shift` (or `Space` in Play mode) for `♯` black keys with live visual highlight; tap `−`/`=`, `[`/`]`, or `Z`/`X` to shift range or hold `↑`/`↓`/`Q` for instant temporary octave jumps, with a live active-octave bar above the keys. |
+| **v37** *(Current)* | `v37` | **Two-Hand 88-Key MacBook Piano Split & Matching `1–7` Sheet Music**: splits your MacBook keyboard into two independent chromatic piano manuals—Left Hand (`Z–/` white + `S D G H J L ;` black) and Right Hand (`Q–]` white + `2 3 5 6 7 9 0 =` black)—so both hands play white & black keys simultaneously with zero modifiers across all 88 keys (`A0–C8`) using `←/→`, `` ` ``/`Tab`, `↓/↑`, and `Space` Sustain pedal, with live blue/teal keycaps & range bars; also fixes grand-staff numbers to show exact matching `1–7` simplified pitches (with `♯` and octave dots) instead of `1–5` finger numbers. |
+| **v36** | `v36` | Added `1–7` number-key piano playing with sharp & octave controls (upgraded in `v37` to full two-hand independent 88-key MacBook manuals). |
 | **v35** | `v35` | Simplified `1–7` piano key numbering: numbers white keys `1`–`7` and black keys `♯1`–`♯6` with Jianpu octave dots above/below (Middle C highlighted in teal) in Demo, Play, and Camera modes, plus a **1–7 keys** toggle to switch back to letter names (`C4`) anytime. |
 | **v34** | `v34` | Off-main-thread Worker GPU + Hybrid 3D Metric Palm-Normal Tap Engine: upgraded Web Worker GPU pipeline with `0.5 / 0.5 / 0.5` confidences, cloned `modelAssetBuffer` mid-session CPU fallback, and off-thread 180° `OffscreenCanvas` rotation; fused MediaPipe's metric 3D `worldLandmarks` palm-normal depth (in cm) with physical 2D fingertip velocity plus black & white key strike-aim lock. |
 | **v33** | `v33` | Distinct Left/Right glass hand colors & balanced brightness: left hand renders in deeper sapphire-blue translucent glass and right hand in deeper emerald-teal translucent glass (matching the Left/Right legend), with toned-down 3D lighting and softer key-press glow so the hands never look overly bright. |
